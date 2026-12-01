@@ -1,3 +1,21 @@
+function directoryErrorState(error){
+ const detail=[error?.errCode,error?.errMsg,error?.message].filter(Boolean).join(' ');
+ if(/FORBIDDEN|UNAUTHENTICATED/.test(detail)){
+  return {directoryRows:[],nextCursor:'',directoryError:'请用超级管理员账号登录后查看会员名单。'};
+ }
+ let message='会员名单加载失败，请重试。如果仍失败，请查看 adminProfile 云函数日志。';
+ if(/APP_ID_MISMATCH|INVALID_ENV|ENV_NOT_FOUND|非法的 env/i.test(detail)){
+  message='请确认当前小程序连接的是公司的云开发环境。';
+ }else if(/UNSUPPORTED_ACTION|FUNCTION_NOT_FOUND|FUNCTION_NOT_EXIST|function (?:not found|not exist)/i.test(detail)){
+  message='当前云环境的 adminProfile 未提供会员名单接口，请重新部署后重试。';
+ }else if(/DIRECTORY_RESPONSE_INVALID/.test(detail)){
+  message='会员名单接口返回不完整，请确认已部署最新版 adminProfile。';
+ }else if(/INDEX_NOT_FOUND|(?:no|missing|required|create).*index|index.*(?:missing|not found|required)|缺少索引|需要创建索引/i.test(detail)){
+  message='会员查询缺少数据库索引，请查看 adminProfile 云函数日志。';
+ }
+ return {directoryError:message};
+}
+
 Page({
  data:{keyword:'',members:[],searched:false,busy:false,error:'',
   directory:false,directoryRows:[],nextCursor:'',directoryBusy:false,directoryError:''},
@@ -20,19 +38,14 @@ Page({
   this.setData({directoryBusy:true,directoryError:''});
   try{
    const {result}=await wx.cloud.callFunction({name:'adminProfile',data:{action:'listMembers',cursor}});
-   if(!result||!Array.isArray(result.members)||typeof result.nextCursor!=='string')throw Error('DIRECTORY_FAILED');
+   if(!result||!Array.isArray(result.members)||typeof result.nextCursor!=='string')throw Error('DIRECTORY_RESPONSE_INVALID');
    const rows=result.members.map(member=>({...member,initial:Array.from(member.nickname)[0]}));
    this.setData({
     directoryRows:cursor?this.data.directoryRows.concat(rows):rows,
     nextCursor:result.nextCursor
    });
   }catch(error){
-   const forbidden=String(error.errMsg||error.message||'').includes('FORBIDDEN');
-   if(forbidden){
-    this.setData({directoryRows:[],nextCursor:'',directoryError:'仅超级管理员可查看会员名单。'});
-   }else{
-    this.setData({directoryError:'会员名单加载失败，请重试。'});
-   }
+   this.setData(directoryErrorState(error));
   }finally{
    this.setData({directoryBusy:false});
   }

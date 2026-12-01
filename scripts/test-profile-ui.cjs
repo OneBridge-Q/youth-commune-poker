@@ -82,6 +82,21 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
   assert.equal(detail.previews[0].current,photos[1]);
   assert.deepEqual(detail.previews[0].urls,photos);
  });
+ await test('member directory explains old deployment, missing index, and access errors',async()=>{
+  let error={errMsg:'callFunction:fail',message:'UNSUPPORTED_ACTION'};
+  const view=pageAt('admin-members',()=>Promise.reject(error));
+  await view.page.loadDirectory();
+  assert.match(view.page.data.directoryError,/未提供会员名单接口/);
+  error={errMsg:'database query: index not found'};
+  await view.page.loadDirectory();
+  assert.match(view.page.data.directoryError,/缺少数据库索引/);
+  error={errMsg:'callFunction:fail',message:'FORBIDDEN'};
+  view.page.setData({directoryRows:[{id:'stale'}],nextCursor:'old'});
+  await view.page.loadDirectory('old');
+  assert.match(view.page.data.directoryError,/超级管理员/);
+  assert.equal(view.page.data.directoryRows.length,0);
+  assert.equal(view.page.data.nextCursor,'');
+ });
  await test('ranking WXML is store-scoped and has no own standing',async()=>{const s=fs.readFileSync(path.join(root,'miniprogram/pages/ranking/index.wxml'),'utf8');assert(!/me\.score|me\.rank|my-standing|isMe|好友/.test(s));assert(s.includes('本店会员'));});
  console.log('TOTAL '+passed+' UI/structure tests passed; simulated Page only, not WeChat compiler.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
