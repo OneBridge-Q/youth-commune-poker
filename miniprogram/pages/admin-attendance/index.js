@@ -6,8 +6,8 @@ function hint(e){
  return '操作未确认成功，请刷新名单后重试。系统不会重复计次。';
 }
 Page({
- data:{id:'',activity:null,pendingArrivals:0,stats:{registered:0,checkedIn:0,notCheckedIn:0},rows:[],keyword:'',filter:'all',nextOffset:null,loading:false,busy:false,error:'',canCheckIn:false,revokeTarget:null,reason:'',canBackfill:false,memberKeyword:'',candidates:[],memberSearching:false,memberSearched:false,memberPartial:false,memberError:''},
- onLoad:function(o){this.setData({id:o.id||'',filter:['all','checked_in','not_checked_in'].indexOf(o.filter)>=0?o.filter:'all'});},
+ data:{id:'',activity:null,pendingArrivals:0,stats:{registered:0,checkedIn:0,notCheckedIn:0},rows:[],keyword:'',filter:'all',nextOffset:null,loading:false,busy:false,error:'',canCheckIn:false,revokeTarget:null,reason:'',canBackfill:false,backfillNotice:'',memberKeyword:'',candidates:[],memberSearching:false,memberSearched:false,memberPartial:false,memberError:''},
+ onLoad:function(o){this.backfillRequested=o.backfill==='1';this.setData({id:o.id||'',filter:['all','checked_in','not_checked_in'].indexOf(o.filter)>=0?o.filter:'all'});},
  onShow:function(){if(this.data.id)this.load(false);},
  onHide:function(){this._seq=(this._seq||0)+1;},
  onUnload:function(){this._seq=(this._seq||0)+1;},
@@ -21,7 +21,13 @@ Page({
   wx.cloud.callFunction({name:'activityAttendance',data:{action:'list',activityId:page.data.id,keyword:page.data.keyword,filter:page.data.filter,offset:append?page.data.nextOffset:0}}).then(function(r){
    if(seq!==page._seq)return;var v=r.result||{};
    if(!v.activity||!Array.isArray(v.rows))throw Error('INVALID_RESPONSE');
-   page.setData({loading:false,activity:v.activity,stats:v.stats,pendingArrivals:v.pendingArrivals||0,rows:append?page.data.rows.concat(v.rows):v.rows,nextOffset:v.nextOffset===undefined?null:v.nextOffset,canCheckIn:!!v.canCheckIn,canBackfill:!!v.canBackfill});
+   var backfillNotice='';
+   if(page.backfillRequested&&typeof v.canBackfill!=='boolean'){
+    backfillNotice='当前云端签到版本还未支持补录。请在此小程序使用的云环境重新部署 activityAttendance，再刷新。';
+   }else if(page.backfillRequested&&!v.canBackfill){
+    backfillNotice='当前无法补录。请确认正在使用超级管理员账号，且活动已发布并开始。';
+   }
+   page.setData({loading:false,activity:v.activity,stats:v.stats,pendingArrivals:v.pendingArrivals||0,rows:append?page.data.rows.concat(v.rows):v.rows,nextOffset:v.nextOffset===undefined?null:v.nextOffset,canCheckIn:!!v.canCheckIn,canBackfill:v.canBackfill===true,backfillNotice:backfillNotice});
   }).catch(function(e){if(seq===page._seq)page.setData({loading:false,error:hint(e)});});
  },
  onMemberKeyword(e){

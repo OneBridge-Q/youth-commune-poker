@@ -24,6 +24,11 @@
  </view>
  <view wx:if="{{memberPartial}}" class="muted">仅显示前 15 位，请输入更完整的昵称。</view>
 </view>
+<view wx:elif="{{backfillNotice}}" class="card">
+ <view class="heading">补录签到</view>
+ <view class="error">{{backfillNotice}}</view>
+ <button size="mini" disabled="{{loading}}" bindtap="search">刷新</button>
+</view>
 <view class="card">
  <view class="search"><input placeholder="按会员昵称搜索" value="{{keyword}}" bindinput="onKeyword" maxlength="32"/><button size="mini" disabled="{{busy||loading}}" bindtap="search">搜索 / 刷新</button></view>
  <view class="tabs"><button size="mini" class="{{filter==='all'?'active':''}}" data-filter="all" bindtap="chooseFilter">全部</button><button size="mini" class="{{filter==='not_checked_in'?'active':''}}" data-filter="not_checked_in" bindtap="chooseFilter">未签到</button><button size="mini" class="{{filter==='checked_in'?'active':''}}" data-filter="checked_in" bindtap="chooseFilter">已签到</button></view>
