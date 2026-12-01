@@ -18,17 +18,17 @@
  <view wx:if="{{eventsLoading}}" class="empty-panel">正在寻找下一场相遇…</view>
  <view wx:elif="{{eventsError}}" class="empty-panel"><text>{{eventsError}}</text><button size="mini" bindtap="loadHome">重试</button></view>
  <view wx:elif="{{!events.length}}" class="empty-panel">下一场活动正在筹备中，发布后会出现在这里。</view>
- <view wx:for="{{events}}" wx:key="id" class="event-card" data-id="{{item.id}}" bindtap="openActivity"><image wx:if="{{item.posterSrc}}" src="{{item.posterSrc}}" mode="aspectFill" class="event-cover" data-index="{{index}}" binderror="onCoverError"/><view class="event-content"><view class="product-tag">{{item.category}} · {{item.feeLabel||'免费'}}</view><view class="event-title">{{item.title}}</view><view class="event-meta">{{item.startDate}} · {{item.startTime}}</view><view class="event-meta">{{item.location}}</view><view class="product-action">查看详情与报名 ↗</view></view></view>
+ <view wx:for="{{events}}" wx:key="id" class="event-card" hover-class="home-pressed" data-id="{{item.id}}" bindtap="openActivity"><image wx:if="{{item.posterSrc}}" src="{{item.posterSrc}}" mode="aspectFill" class="event-cover" data-index="{{index}}" binderror="onCoverError"/><view class="event-content"><view class="product-tag">{{item.category}} · {{item.feeLabel||'免费'}}</view><view class="event-title">{{item.title}}</view><view class="event-meta">{{item.startDate}} · {{item.startTime}}</view><view class="event-meta">{{item.location}}</view><view class="product-action">查看详情与报名 ↗</view></view></view>
  <view class="section-head"><view><view class="eyebrow">FIND YOUR CIRCLE</view><view class="section-title">找到你的兴趣圈</view></view></view>
- <view class="pillar-row"><view wx:for="{{pillars}}" wx:key="*this" data-pillar="{{item}}" bindtap="choosePillar" class="pillar {{selectedPillar===item?'pillar-active':''}}">{{item}}</view></view>
- <view class="product-grid"><view wx:for="{{products}}" wx:key="id" class="product-tile" data-id="{{item.id}}" bindtap="openProduct"><view class="product-tag">{{item.pillar}} / {{item.tag}}</view><view class="product-name">{{item.name}}</view><view class="product-desc">{{item.description}}</view><view class="product-action">查看相关场次 <text>↗</text></view></view></view>
+ <view class="pillar-row"><view wx:for="{{pillars}}" wx:key="*this" data-pillar="{{item}}" bindtap="choosePillar" class="pillar {{selectedPillar===item?'pillar-active':''}}" hover-class="home-pressed">{{item}}</view></view>
+ <view class="product-grid"><view wx:for="{{products}}" wx:key="id" class="product-tile" hover-class="home-pressed" data-id="{{item.id}}" bindtap="openProduct"><view class="product-tag">{{item.pillar}} / {{item.tag}}</view><view class="product-name">{{item.name}}</view><view class="product-desc">{{item.description}}</view><view class="product-action">查看相关场次 <text>↗</text></view></view></view>
  <view class="section-note">活动类型介绍不代表已有排期，具体场次以发布信息为准。</view>
  <view class="section-head"><view><view class="eyebrow">MOMENTS WE SHARE</view><view class="section-title">往期精彩回顾</view></view></view>
  <view class="section-note">把真实发生的相遇、交流与共创留下来。</view>
  <view wx:if="{{recapsLoading}}" class="empty-panel">正在加载活动回顾…</view>
  <view wx:elif="{{recapsError}}" class="empty-panel"><text>{{recapsError}}</text><button size="mini" bindtap="loadHome">重试</button></view>
  <view wx:elif="{{!recaps.length}}" class="empty-panel">精彩值得被记录。首批活动回顾将在活动结束后更新。</view>
- <navigator wx:for="{{recaps}}" wx:key="id" wx:for-item="recap" class="recap-card" url="{{recap.detailUrl}}" hover-class="none">
+ <navigator wx:for="{{recaps}}" wx:key="id" wx:for-item="recap" class="recap-card" url="{{recap.detailUrl}}" hover-class="home-pressed">
   <view wx:if="{{recap.photos.length}}" class="recap-thumbnails">
    <image wx:for="{{recap.photos}}" wx:key="*this" wx:for-item="photo" class="recap-cover" src="{{photo}}" mode="aspectFit" lazy-load/>
   </view>

@@ -1,22 +1,19 @@
 <view class="profile-page">
- <view class="page-label"><view class="tiny-ring"></view><text>我的红圈</text><text class="page-caption">MY SPACE</text></view>
+ <view class="page-label"><view class="tiny-ring"></view><text>我的红圈</text></view>
  <view class="identity-card">
-  <view class="card-ring"></view>
   <view class="identity-content">
-   <view class="identity-eyebrow">RED CIRCLE CLUB / MEMBER</view>
    <view wx:if="{{loading}}" class="identity-loading">正在打开你的个人名片…</view>
    <view wx:elif="{{error}}" class="identity-loading"><text>{{error}}</text><button class="light-button" bindtap="loadProfile">重新加载</button></view>
    <block wx:elif="{{registered}}">
-    <view class="identity-main"><image wx:if="{{avatarSrc}}" class="profile-avatar" src="{{avatarSrc}}" mode="aspectFill" binderror="onAvatarError"/><view wx:else class="avatar-fallback">{{initial}}</view><view class="identity-text"><view class="profile-name">{{nickname}}</view><view class="profile-tagline">以兴趣相遇，以共创同行。</view></view><button class="edit-button" bindtap="editProfile">编辑资料 ›</button></view>
+    <view class="identity-main"><image wx:if="{{avatarSrc}}" class="profile-avatar" src="{{avatarSrc}}" mode="aspectFill" binderror="onAvatarError"/><view wx:else class="avatar-fallback">{{initial}}</view><view class="identity-text"><view class="profile-name">{{nickname}}</view></view><button class="edit-button" bindtap="editProfile">编辑资料</button></view>
     <view class="personal-scores">
-     <view class="personal-score">
-      <text class="score-label">我的战力值</text>
+     <view class="personal-score battle-score">
+      <view class="score-heading"><text class="score-icon">⚡</text><text class="score-label">我的战力值</text></view>
       <text class="score-value">{{skillDisplay}}</text>
       <text class="score-caption">长期累计 · 不按季清零</text>
      </view>
-     <view class="score-divider"></view>
      <view class="personal-score charm-score">
-      <text class="score-label">我的魅力值</text>
+      <view class="score-heading"><text class="score-icon">♥</text><text class="score-label">我的魅力值</text></view>
       <text class="score-value">{{charmDisplay}}</text>
       <text class="score-caption">累计签到天数</text>
      </view>
@@ -30,31 +27,56 @@
   </view>
  </view>
  <block wx:if="{{registered&&!loading&&!error}}">
+  <view class="shortcut-grid">
+   <view class="shortcut" hover-class="control-pressed" bindtap="openGrowth">
+    <view class="shortcut-icon growth-icon">↗</view>
+    <view class="shortcut-title">成长履历 <text>›</text></view>
+   </view>
+   <view class="shortcut" hover-class="control-pressed" bindtap="openHighlights">
+    <view class="shortcut-icon hands-icon">♠</view>
+    <view class="shortcut-title">精彩手牌 <text>›</text></view>
+   </view>
+  </view>
+  <navigator url="/pages/participation/index" class="section-card participation-link" hover-class="control-pressed">
+   <view class="shortcut-icon participation-icon">✓</view>
+   <view class="section-name">活动记录</view>
+   <text class="row-chevron">›</text>
+  </navigator>
   <view wx:if="{{isAdmin}}" class="section-card admin-card">
-   <view class="section-heading" bindtap="toggleAdmin"><view><view class="section-kicker">OPERATIONS</view><view class="section-name">管理工作台</view></view><text class="section-link">{{adminExpanded?'收起 ⌃':'展开 ⌄'}}</text></view>
-   <navigator url="/pages/check-in/index?manage=1" class="admin-code-link">今日门店签到码 <text>›</text></navigator>
-   <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" show-menu-by-longpress />
-   <view wx:if="{{adminCode}}" class="shortcut-note">{{adminCodeDay}} 当日有效 · 北京时间零点更新</view>
-   <view wx:elif="{{adminCodeError}}" class="shortcut-note" bindtap="loadAdminCode">签到码加载失败，点击重试</view>
-   <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory" class="admin-code-link">
+   <view class="section-heading admin-heading" hover-class="control-pressed" bindtap="toggleAdmin">
+    <view class="section-name">管理工作台</view>
+    <text class="section-link">{{adminExpanded?'收起 ⌃':'展开 ⌄'}}</text>
+   </view>
+   <navigator url="/pages/check-in/index?manage=1" class="admin-code-link" hover-class="control-pressed">今日门店签到码 <text>›</text></navigator>
+   <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory" class="admin-code-link" hover-class="control-pressed">
     注册会员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
    </navigator>
-   <view wx:if="{{!adminExpanded}}" class="admin-summary">活动运营、回顾、精彩手牌与赛果录入</view>
-   <view wx:else class="admin-grid"><navigator url="/pages/admin-members/index" class="admin-tile">指派管理员 <text>›</text></navigator><view bindtap="openActivityAdmin">活动管理 <text>›</text></view><view bindtap="openActivityCreate">创建活动 <text>›</text></view><view bindtap="openRecapAdmin">往期活动回顾 <text>›</text></view><navigator url="/pages/member-recaps/index?preview=1" class="admin-tile">季度／年度回顾预览 <text>›</text></navigator><view bindtap="openAdmin">精彩手牌管理 <text>›</text></view><view bindtap="openChampionAdmin">赛果与奖杯管理 <text>›</text></view></view>
+   <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
+   <block wx:if="{{adminExpanded}}">
+    <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" show-menu-by-longpress />
+    <view wx:if="{{adminCode}}" class="code-note">{{adminCodeDay}} 当日有效 · 北京时间零点更新</view>
+    <button wx:elif="{{adminCodeError}}" class="retry-code" bindtap="loadAdminCode">签到码加载失败，点击重试</button>
+    <view class="admin-grid">
+     <view class="admin-tile" hover-class="control-pressed" bindtap="openActivityCreate">创建活动 <text>›</text></view>
+     <view class="admin-tile" hover-class="control-pressed" bindtap="openChampionAdmin">赛果与奖杯管理 <text>›</text></view>
+     <view class="admin-tile" hover-class="control-pressed" bindtap="openAdmin">精彩手牌管理 <text>›</text></view>
+     <view class="admin-tile" hover-class="control-pressed" bindtap="openRecapAdmin">往期活动回顾 <text>›</text></view>
+     <navigator url="/pages/member-recaps/index?preview=1" class="admin-tile" hover-class="control-pressed">季度／年度回顾预览 <text>›</text></navigator>
+     <navigator url="/pages/admin-members/index" class="admin-tile" hover-class="control-pressed">指派管理员 <text>›</text></navigator>
+    </view>
+   </block>
   </view>
-  <view class="shortcut-grid"><view class="shortcut" bindtap="openGrowth"><view class="shortcut-icon">迹</view><view class="shortcut-title">成长履历 <text>↗</text></view><view class="shortcut-note">回看你的参与和收获</view></view><view class="shortcut" bindtap="openHighlights"><view class="shortcut-icon secondary">荣</view><view class="shortcut-title">精彩手牌 <text>↗</text></view><view class="shortcut-note">记录值得分享的时刻</view></view></view>
-  <navigator url="/pages/participation/index" class="section-card"><view class="section-name">我已参加 · 活动记录 ›</view><view class="shortcut-note">查看到场签到、待签到报名与测试记录</view></navigator>
   <view class="section-card">
-   <view class="section-heading"><view><view class="section-kicker">MY ACTIVITIES</view><view class="section-name">已报名 · 待签到</view></view><view class="section-link" bindtap="openActivities">发现活动 ›</view></view>
+   <view class="section-heading"><view><view class="section-name">已报名 · 待签到</view></view><view class="section-link" bindtap="openActivities">发现活动 ›</view></view>
    <view wx:if="{{activitiesLoading}}" class="section-state">报名记录加载中…</view>
    <view wx:elif="{{activitiesError}}" class="section-state error-state" bindtap="retryActivities">{{activitiesError}}，点击重试</view>
-   <block wx:else><view wx:for="{{activityPreview}}" wx:key="activityId" class="detail-row" data-id="{{item.activityId}}" bindtap="openActivity"><view class="row-mark"></view><view class="row-content"><view class="row-title">{{item.title}} {{item.isTest?'[测试]':''}}</view><view class="row-subtitle">{{item.startDate}} · {{item.startTime}}</view></view><text class="row-chevron">›</text></view><view wx:if="{{!myActivities.length}}" class="section-state">暂无待签到的报名，去发现一次新的相遇。</view><view wx:if="{{myActivities.length>3}}" class="expand-link" bindtap="toggleActivities">{{showAllActivities?'收起':'查看全部报名'}} {{showAllActivities?'⌃':'⌄'}}</view></block>
+   <block wx:else><view wx:for="{{activityPreview}}" wx:key="activityId" class="detail-row" hover-class="control-pressed" data-id="{{item.activityId}}" bindtap="openActivity"><view class="row-mark"></view><view class="row-content"><view class="row-title">{{item.title}} {{item.isTest?'[测试]':''}}</view><view class="row-subtitle">{{item.startDate}} · {{item.startTime}}</view></view><text class="row-chevron">›</text></view><view wx:if="{{!myActivities.length}}" class="section-state">暂无待签到的活动。</view><view wx:if="{{myActivities.length>3}}" class="expand-link" bindtap="toggleActivities">{{showAllActivities?'收起':'查看全部报名'}} {{showAllActivities?'⌃':'⌄'}}</view></block>
   </view>
   <view class="section-card">
-   <view class="section-heading"><view><view class="section-kicker">MY HONORS</view><view class="section-name">我的奖励墙</view></view><text wx:if="{{!championsLoading && !championsError && champions.length}}" class="section-tag">已认证</text></view>
+   <view class="section-heading"><view><view class="section-name">我的奖励墙</view></view></view>
    <view wx:if="{{championsLoading}}" class="section-state">荣誉记录加载中…</view>
    <view wx:elif="{{championsError}}" class="section-state error-state" bindtap="retryChampions">{{championsError}}，点击重试</view>
-   <block wx:else><view wx:for="{{championPreview}}" wx:key="id" class="detail-row" data-id="{{item.id}}" bindtap="openChampion"><view class="honor-star {{item.place===2?'honor-silver':''}}">🏆</view><view class="row-content"><view class="row-title">{{item.trophy||'冠军荣誉'}}</view><view class="row-subtitle">{{item.eventName}}{{item.date?' · '+item.date:''}}</view></view><text class="row-chevron">›</text></view><view wx:if="{{!champions.length}}" class="section-state">获得的比赛奖杯会显示在这里。</view><view wx:if="{{champions.length>3||championNextOffset}}" class="expand-link" bindtap="toggleChampions">{{showAllChampions?'收起':'展开荣誉'}} {{showAllChampions?'⌃':'⌄'}}</view><view wx:if="{{showAllChampions&&championNextOffset}}" class="expand-link" bindtap="loadMoreChampions">加载更多奖杯</view></block>
+   <block wx:else><view wx:for="{{championPreview}}" wx:key="id" class="detail-row" hover-class="control-pressed" data-id="{{item.id}}" bindtap="openChampion"><view class="honor-star {{item.place===2?'honor-silver':''}}">🏆</view><view class="row-content"><view class="row-title">{{item.trophy||'冠军荣誉'}}</view><view class="row-subtitle">{{item.eventName}}{{item.date?' · '+item.date:''}}</view></view><text class="row-chevron">›</text></view><view wx:if="{{!champions.length}}" class="section-state">获得的比赛奖杯会显示在这里。</view><view wx:if="{{champions.length>3||championNextOffset}}" class="expand-link" bindtap="toggleChampions">{{showAllChampions?'收起':'展开荣誉'}} {{showAllChampions?'⌃':'⌄'}}</view><view wx:if="{{showAllChampions&&championNextOffset}}" class="expand-link" bindtap="loadMoreChampions">加载更多奖杯</view></block>
   </view>
 
   <view class="section-card account-actions">
@@ -63,5 +85,4 @@
   </view>
  </block>
  <view wx:if="{{!registered&&!loading&&!error}}" class="discover-card" bindtap="openActivities"><view class="section-name">先逛逛红圈活动 ↗</view><view class="shortcut-note">智力竞技 · 兴趣社交 · 青年共创</view></view>
- <view class="profile-footer">红圈青年 · 让兴趣与成长同行</view>
 </view>

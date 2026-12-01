@@ -55,7 +55,7 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
   assert(home.includes('深圳福田'));
   assert(home.indexOf('class="recap-cover"')<home.indexOf('class="recap-content"'));
   assert(profile.indexOf('class="section-card admin-card"')<profile.indexOf('/pages/member-recaps/index?preview=1'));
-  assert(profile.indexOf('/pages/member-recaps/index?preview=1')<profile.indexOf('class="shortcut-grid"'));
+  assert(profile.indexOf('/pages/member-recaps/index?preview=1')<profile.indexOf('已报名 · 待签到'));
   assert(profile.includes('wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory"'));
  });
  await test('home thumbnails open recap detail, and only detail photos open the image gallery',async()=>{
