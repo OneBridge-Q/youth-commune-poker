@@ -1,1 +1,1 @@
-{"name":"activity-attendance","version":"0.7.0","main":"index.js","dependencies":{"wx-server-sdk":"latest"}}
+{"name":"activity-attendance","version":"0.7.0","main":"index.js","dependencies":{"wx-server-sdk":"latest","qrcode":"1.5.4"}}

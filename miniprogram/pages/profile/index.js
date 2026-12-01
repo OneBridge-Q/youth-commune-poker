@@ -1,3 +1,4 @@
+const {loadStoreCode}=require('../../utils/store-check-in');
 const SIGNED_OUT='redcircle:signed-out';
 function displayScore(value){return typeof value==='number'&&isFinite(value)?String(value):'0';}
 Page({
@@ -44,15 +45,11 @@ Page({
   const seq=this._seq;
   this.setData({adminCode:'',adminCodeError:false});
   try{
-   const envVersion=wx.getAccountInfoSync().miniProgram.envVersion;
-   const {result}=await wx.cloud.callFunction({name:'activityAttendance',data:{action:'storeCheckInCode',envVersion}});
+   const {day,filePath}=await loadStoreCode();
    if(seq!==this._seq)return;
-   if(!result||!result.image||!/^\d{4}-\d{2}-\d{2}$/.test(result.day))throw Error('CODE_UNAVAILABLE');
-   const file=wx.env.USER_DATA_PATH+'/redcircle-store-checkin-'+result.day+'.jpg';
-   wx.getFileSystemManager().writeFileSync(file,result.image,'base64');
-   this.setData({adminCode:file,adminCodeDay:result.day});
+   this.setData({adminCode:filePath,adminCodeDay:day});
    clearTimeout(this._codeTimer);
-   const expires=Date.parse(result.day+'T00:00:00+08:00')+86400000;
+   const expires=Date.parse(day+'T00:00:00+08:00')+86400000;
    this._codeTimer=setTimeout(()=>this.loadAdminCode(),Math.max(1000,expires-Date.now()+1000));
   }catch(e){if(seq===this._seq)this.setData({adminCodeError:true});}
  },

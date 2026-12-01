@@ -7,16 +7,14 @@ function readToken(value){
  }catch(e){return '';}
 }
 
-function tokenFromScan(scan){
- for(const value of [scan.path,scan.result]){
-  if(typeof value!=='string')continue;
-  const [page,query]=value.split('?');
-  if(!query||('/'+page.replace(/^\//,''))!==PAGE)continue;
-  const scene=query.match(/(?:^|&)scene=([^&]+)/);
-  const token=scene&&readToken(scene[1]);
-  if(token)return token;
+async function loadStoreCode(){
+ const {result}=await wx.cloud.callFunction({name:'activityAttendance',data:{action:'storeCheckInCode'}});
+ if(!result||result.format!=='png'||!result.image||!/^\d{4}-\d{2}-\d{2}$/.test(result.day)){
+  throw Error('CODE_UNAVAILABLE');
  }
- return '';
+ const filePath=wx.env.USER_DATA_PATH+'/redcircle-store-checkin-'+result.day+'.png';
+ wx.getFileSystemManager().writeFileSync(filePath,result.image,'base64');
+ return {day:result.day,filePath};
 }
 
 function scanStoreCode(onToken,onComplete){
@@ -24,7 +22,8 @@ function scanStoreCode(onToken,onComplete){
   onlyFromCamera:true,
   scanType:['qrCode'],
   success(scan){
-   const token=tokenFromScan(scan);
+   const match=String(scan.result||'').trim().match(/^redcircle:store-check-in:([a-f0-9]{32})$/);
+   const token=match&&match[1];
    if(token)onToken(token);
    else wx.showToast({title:'请扫描红圈门店签到码',icon:'none'});
   },
@@ -37,4 +36,4 @@ function scanStoreCode(onToken,onComplete){
  });
 }
 
-module.exports={PAGE,readToken,scanStoreCode};
+module.exports={PAGE,readToken,loadStoreCode,scanStoreCode};

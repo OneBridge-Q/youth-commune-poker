@@ -5,6 +5,7 @@
  <block wx:elif="{{codePath}}">
   <image class="check-in-code" src="{{codePath}}" mode="aspectFit" show-menu-by-longpress />
   <view class="muted">{{day}} 当日有效 · 北京时间零点更新</view>
+  <view class="muted">请在红圈首页点「门店签到」，扫描此二维码。</view>
  </block>
  <button wx:if="{{!loading}}" bindtap="loadCode">刷新签到码</button>
 </view>

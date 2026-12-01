@@ -1,5 +1,7 @@
 'use strict';
 const crypto=require('crypto');
+const QRCode=require('qrcode');
+const CODE_KIND='qr-code';
 
 function dayAt(ms){
  return new Date(ms+28800000).toISOString().slice(0,10);
@@ -17,7 +19,7 @@ function active(member){
  return member&&(!member.status||member.status==='active');
 }
 
-async function handleStoreCheckIn(db,cloud,actor,event,now){
+async function handleStoreCheckIn(db,actor,event,now){
  if(event.action==='storeCheckInStatus'){
   if(!actor)return {registered:false};
   if(!active(actor))throw Error('MEMBER_NOT_ACTIVE');
@@ -32,23 +34,21 @@ async function handleStoreCheckIn(db,cloud,actor,event,now){
   const code=await db.runTransaction(async tx=>{
    const member=(await tx.collection('members').doc(actor._id).get()).data;
    if(!active(member)||!['admin','superadmin'].includes(member.role)||!member.storeId)throw Error('FORBIDDEN');
-   const id=key('code',member.storeId,day),existing=await record(tx,id);
+   const id=key(CODE_KIND,member.storeId,day),existing=await record(tx,id);
    if(existing)return existing;
-   const data={kind:'code',storeId:member.storeId,day,token:crypto.randomBytes(16).toString('hex')};
+   const data={kind:CODE_KIND,storeId:member.storeId,day,token:crypto.randomBytes(16).toString('hex')};
    await tx.collection('store_checkins').doc(id).set({data});
    return data;
   });
-  const envVersion=['develop','trial','release'].includes(event.envVersion)?event.envVersion:'release';
-  const result=await cloud.openapi.wxacode.getUnlimited({
-   scene:code.token,page:'pages/check-in/index',envVersion,checkPath:envVersion==='release',width:430
+  const image=await QRCode.toBuffer('redcircle:store-check-in:'+code.token,{
+   type:'png',width:430,margin:4,errorCorrectionLevel:'M'
   });
-  if(!result.buffer)throw Error('CODE_IMAGE_UNAVAILABLE');
-  return {day,image:Buffer.from(result.buffer).toString('base64')};
+  return {day,format:'png',image:image.toString('base64')};
  }
 
  if(typeof event.token!=='string'||!/^[a-f0-9]{32}$/.test(event.token))throw Error('INVALID_STORE_CODE');
  const day=dayAt(now());
- const matches=await db.collection('store_checkins').where({kind:'code',day,token:event.token}).limit(2).get();
+ const matches=await db.collection('store_checkins').where({kind:CODE_KIND,day,token:event.token}).limit(2).get();
  if(matches.data.length!==1)throw Error('STORE_CODE_EXPIRED');
  const code=matches.data[0];
  return db.runTransaction(async tx=>{

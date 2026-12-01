@@ -39,7 +39,7 @@ function createService(cloud,clock){
   if(!ctx.OPENID)throw Error('UNAUTHENTICATED');
   if(ctx.APPID&&ctx.APPID!==APP_ID)throw Error('APP_ID_MISMATCH');
   const actor=await findMember(db,ctx.OPENID);
-  if(storeAction)return handleStoreCheckIn(db,cloud,actor,event,now);
+  if(storeAction)return handleStoreCheckIn(db,actor,event,now);
   assertActor(actor);
   const activity=await get(db,'activities',event.activityId);
   if(!activity)throw Error('ACTIVITY_NOT_FOUND');scope(actor,activity);

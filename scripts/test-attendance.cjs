@@ -36,8 +36,7 @@ function reset(){
  for(const m of ['a','b'])tables.activity_signups.push({_id:signupId('event',m),activityId:'event',memberId:m,nickname:m==='a'?'会员甲':'会员乙',status:'applied',createdAt:new Date(clock-86400000)});
  db=database(()=>tables);
  db.runTransaction=function(fn){const job=chain.then(async()=>{const snapshot=clone(tables);const result=await fn(database(()=>snapshot));tables=snapshot;return result;});chain=job.catch(()=>{});return job;};
- cloud={init(){},DYNAMIC_CURRENT_ENV:'test',database:()=>db,getWXContext:()=>ctx,
-  openapi:{wxacode:{getUnlimited:async options=>({buffer:Buffer.from(options.scene)})}}};
+ cloud={init(){},DYNAMIC_CURRENT_ENV:'test',database:()=>db,getWXContext:()=>ctx};
 
  run=createService(cloud,()=>clock);register=createRegistration(db,()=>clock);
 }
@@ -52,17 +51,22 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
 (async()=>{
  await test('store visits are independent of event registration and deduplicated across concurrent scans',async()=>{
   tables.activities=[];tables.activity_signups=[];
-  const qr={action:'storeCheckInCode',envVersion:'trial'};
+  const qr={action:'storeCheckInCode'};
   const code=await run(qr);
-  const token=Buffer.from(code.image,'base64').toString();
+  assert.equal(code.format,'png');
+  assert.equal(Buffer.from(code.image,'base64').subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  const token=tables.store_checkins.find(row=>row.kind==='qr-code').token;
   assert.match(token,/^[a-f0-9]{32}$/);
   assert.equal((await run(qr)).image,code.image);
+  const oldToken='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  tables.store_checkins.push({kind:'code',day:code.day,token:oldToken,storeId:'store-001'});
   const check={action:'storeCheckIn',token};
   ctx.OPENID='new-member';
   assert.equal((await run({action:'storeCheckInStatus'})).registered,false);
   await assert.rejects(run(check),/REGISTER_REQUIRED/);
   ctx.OPENID='a-wx';
   await assert.rejects(run(qr),/FORBIDDEN/);
+  await assert.rejects(run({...check,token:oldToken}),/STORE_CODE_EXPIRED/);
   assert.equal((await run({action:'storeCheckInStatus'})).count,0);
   const results=await Promise.all([run(check),run(check)]);
   assert.deepEqual(results.map(result=>result.status).sort(),['already_checked_in','checked_in']);
@@ -75,7 +79,8 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
   const next=await run(qr);
   assert.notEqual(next.image,code.image);
   ctx.OPENID='a-wx';
-  assert.equal((await run({...check,token:Buffer.from(next.image,'base64').toString()})).status,'checked_in');
+  const nextToken=tables.store_checkins.find(row=>row.kind==='qr-code'&&row.day===next.day).token;
+  assert.equal((await run({...check,token:nextToken})).status,'checked_in');
   assert.equal((await run({action:'storeCheckInStatus'})).count,2);
  });
  await test('missing login rejected',async()=>{ctx.OPENID='';await assert.rejects(run({action:'list',activityId:'event'}),/UNAUTHENTICATED/);});

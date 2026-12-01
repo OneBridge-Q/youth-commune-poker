@@ -1,9 +1,9 @@
-const {readToken,scanStoreCode}=require('../../utils/store-check-in');
+const {readToken,loadStoreCode,scanStoreCode}=require('../../utils/store-check-in');
 
 Page({
  data:{manage:false,registered:null,loading:true,busy:false,error:'',day:'',codePath:'',done:''},
  onLoad(options={}){
-  this.token=readToken(options.scene);
+  this.token=readToken(options.token);
   this.setData({manage:options.manage==='1'});
  },
  onShow(){
@@ -25,7 +25,7 @@ Page({
  },
  register(){
   if(this.data.registered!==false)return;
-  wx.navigateTo({url:'/pages/register/index?from=check-in'+(this.token?'&scene='+this.token:'')});
+  wx.navigateTo({url:'/pages/register/index?from=check-in'+(this.token?'&token='+this.token:'')});
  },
  scan(){
   if(this._scanning||this.data.loading||this.data.busy||this.data.registered===null)return;
@@ -56,16 +56,12 @@ Page({
   if(this.data.busy)return;
   this.setData({busy:true,loading:true,error:'',codePath:''});
   try{
-   const envVersion=wx.getAccountInfoSync().miniProgram.envVersion;
-   const {result}=await wx.cloud.callFunction({name:'activityAttendance',data:{action:'storeCheckInCode',envVersion}});
-   if(!result||!result.image||!/^\d{4}-\d{2}-\d{2}$/.test(result.day))throw Error('CODE_UNAVAILABLE');
-   const filePath=wx.env.USER_DATA_PATH+'/redcircle-store-checkin-'+result.day+'.jpg';
-   wx.getFileSystemManager().writeFileSync(filePath,result.image,'base64');
-   this.setData({day:result.day,codePath:filePath});
-   const nextDay=Date.parse(result.day+'T00:00:00+08:00')+86400000;
+   const {day,filePath}=await loadStoreCode();
+   this.setData({day,codePath:filePath});
+   const nextDay=Date.parse(day+'T00:00:00+08:00')+86400000;
    clearTimeout(this.expiryTimer);
    this.expiryTimer=setTimeout(()=>this.loadCode(),Math.max(1000,nextDay-Date.now()+1000));
-  }catch(e){this.setData({error:'签到码生成失败，请确认管理员权限、云函数和小程序码配置。'});}
+  }catch(e){this.setData({error:'签到码生成失败，请确认管理员权限和签到云函数部署。'});}
   finally{this.setData({busy:false,loading:false});}
  }
 });

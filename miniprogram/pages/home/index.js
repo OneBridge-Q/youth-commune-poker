@@ -37,7 +37,7 @@ Page({
   this._scanning=true;
   scanStoreCode(token=>{
    wx.navigateTo({
-    url:PAGE+'?scene='+token,
+    url:PAGE+'?token='+token,
     fail:()=>wx.showToast({title:'签到页面未打开，请重试',icon:'none'})
    });
   },()=>{this._scanning=false;});

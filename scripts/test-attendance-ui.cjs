@@ -32,24 +32,24 @@ let passed=0;async function test(n,f){await f();passed++;console.log('PASS '+n);
  await test('participation tab starts with attended not registrations',async()=>{const x=load('participation',()=>Promise.resolve({result:{applications:[{activityId:'a'}],participated:[{activityId:'b',isTest:true}]}}));x.page.onShow();await tick();assert.equal(x.page.data.visible[0].activityId,'b');assert.equal(x.page.data.visible[0].isTest,true);x.page.choose({currentTarget:{dataset:{tab:'applied'}}});assert.equal(x.page.data.visible[0].activityId,'a');});
  await test('growth refresh clears stale participation before loading',async()=>{const x=load('growth',()=>Promise.reject(Error('offline')));x.page.data.summary={checkedInActivities:99};x.page.onShow();assert.equal(x.page.data.summary,null);await tick();assert(x.page.data.error);assert.equal(x.page.data.summary,null);});
  await test('detail explains refusal to cancel a checked-in signup',async()=>{const x=load('activity-detail',r=>r.data.action==='cancel'?Promise.reject(Error('CHECKED_IN_CONTACT_ADMIN')):Promise.resolve({result:{activity:{id:'e'},myStatus:'checked_in'}}));x.page.data.id='e';x.page.cancel();x.modals[0].success({confirm:true});await tick();assert(x.modals[1].content.includes('已签到'));assert.equal(x.page.data.myStatus,'checked_in');});
- await test('home native scan forwards only the decoded store scene to check-in',async()=>{
+ await test('home scans a standalone store QR and rejects the former mini-program code',async()=>{
   const x=load('home',()=>Promise.resolve({result:{}}));
   const token='0123456789abcdef0123456789abcdef';
   x.page.goCheckIn();
   x.page.goCheckIn();
   assert.equal(x.scans.length,1);
-  x.scans[0].success({path:'pages/home/index?scene='+token});
+  x.scans[0].success({path:'pages/check-in/index?scene='+token});
   assert.equal(x.navigations.length,0);
   assert.equal(x.toasts.length,1);
   x.scans[0].complete();
   x.page.goCheckIn();
-  x.scans[1].success({path:'/pages/check-in/index?source=home&scene=%30'+token.slice(1)});
-  assert.equal(x.navigations[0],'/pages/check-in/index?scene='+token);
+  x.scans[1].success({result:'redcircle:store-check-in:'+token});
+  assert.equal(x.navigations[0],'/pages/check-in/index?token='+token);
  });
- await test('check-in processes a scanned scene and offers registration to guests',async()=>{
+ await test('check-in uses the store QR token and offers registration to guests',async()=>{
   const token='0123456789abcdef0123456789abcdef';
   const x=load('check-in',o=>Promise.resolve({result:o.name==='memberHome'?{registered:true}:{status:'checked_in'}}));
-  x.page.onLoad({scene:token});
+  x.page.onLoad({token});
   x.page.onShow();
   await tick();
   assert.equal(x.calls[1].data.token,token);
@@ -59,8 +59,8 @@ let passed=0;async function test(n,f){await f();passed++;console.log('PASS '+n);
   guest.page.onShow();
   await tick();
   guest.page.scan();
-  guest.scans[0].success({result:'pages/check-in/index?scene='+token});
-  assert.equal(guest.navigations[0],'/pages/register/index?from=check-in&scene='+token);
+  guest.scans[0].success({result:'redcircle:store-check-in:'+token});
+  assert.equal(guest.navigations[0],'/pages/register/index?from=check-in&token='+token);
  });
  await test('WXML tap/submit handlers exist in new pages',async()=>{for(const name of ['admin-attendance','participation','activity-detail','growth','admin-activities','check-in']){const x=load(name,()=>Promise.resolve({result:{}}));const markup=fs.readFileSync(path.join(root,'miniprogram/pages',name,'index.wxml'),'utf8');const names=[...markup.matchAll(/bind(?:tap|input|change)="([a-zA-Z0-9_]+)"/g)].map(m=>m[1]);names.forEach(n=>assert.equal(typeof x.page[n],'function',name+':'+n));}});
  await test('page routes include both new pages',async()=>{const app=JSON.parse(fs.readFileSync(path.join(root,'miniprogram/app.json'),'utf8'));assert(app.pages.includes('pages/admin-attendance/index'));assert(app.pages.includes('pages/participation/index'));});
