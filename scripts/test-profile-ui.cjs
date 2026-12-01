@@ -2,12 +2,12 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const path=require('node:path'),root=path.resolve(__dirname,'..');
 function pageAt(name,replies){
- let definition,calls=[],nav=[];
- const wx={cloud:{callFunction(o){calls.push(o);return replies(o);},getTempFileURL(){return Promise.reject(Error('avatar unavailable'));}},setNavigationBarTitle(){},navigateTo:o=>nav.push(o.url),switchTab:o=>nav.push(o.url),getStorageSync:()=>'',removeStorageSync(){}};
+ let definition,calls=[],nav=[],previews=[];
+ const wx={cloud:{callFunction(o){calls.push(o);return replies(o);},getTempFileURL(){return Promise.reject(Error('avatar unavailable'));}},setNavigationBarTitle(){},previewImage:o=>previews.push(o),navigateTo:o=>nav.push(o.url),switchTab:o=>nav.push(o.url),getStorageSync:()=>'',removeStorageSync(){}};
  const context={wx,console,clearTimeout,setTimeout,Page(x){definition=x;},require(){return {products:[],upcoming:x=>x,findProduct:()=>null};}};
  vm.runInNewContext(fs.readFileSync(path.join(root,'miniprogram/pages',name,'index.js'),'utf8'),context);
  definition.data=JSON.parse(JSON.stringify(definition.data));definition.setData=function(p){Object.assign(this.data,p);};
- return{page:definition,calls,nav};
+ return{page:definition,calls,nav,previews};
 }
 const tick=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
 let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')&&!n.startsWith('ranking'))return;await f();passed++;console.log('PASS '+n);}
@@ -57,6 +57,30 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
   assert(profile.indexOf('class="section-card admin-card"')<profile.indexOf('/pages/member-recaps/index?preview=1'));
   assert(profile.indexOf('/pages/member-recaps/index?preview=1')<profile.indexOf('class="shortcut-grid"'));
   assert(profile.includes('wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory"'));
+ });
+ await test('home thumbnails open recap detail, and only detail photos open the image gallery',async()=>{
+  const photos=['https://example.test/portrait.jpg','https://example.test/landscape.jpg'];
+  const recaps=[{id:'event-1',title:'第一场',photos},{id:'event-2',title:'第二场',photos}];
+  const replies=o=>Promise.resolve({result:o.name==='activityRecaps'?{recaps}:{}});
+  const home=pageAt('home',replies);
+  home.page.onShow();
+  await tick();
+  const route=home.page.data.recaps[1].detailUrl;
+  assert.equal(route,'/pages/activity-recap/index?id=event-2');
+  const homeMarkup=fs.readFileSync(path.join(root,'miniprogram/pages/home/index.wxml'),'utf8');
+  assert.match(homeMarkup,/<navigator[^>]+url="{{recap.detailUrl}}"/);
+  assert.match(homeMarkup,/<image[^>]+class="recap-cover"[^>]+mode="aspectFit"/);
+  const detailMarkup=fs.readFileSync(path.join(root,'miniprogram/pages/activity-recap/index.wxml'),'utf8');
+  assert.match(detailMarkup,/<image[^>]+mode="aspectFit"[^>]+bindtap="previewPhoto"/);
+  const app=JSON.parse(fs.readFileSync(path.join(root,'miniprogram/app.json'),'utf8'));
+  assert(app.pages.includes('pages/activity-recap/index'));
+  const detail=pageAt('activity-recap',replies);
+  detail.page.onLoad({id:route.split('id=')[1]});
+  await tick();
+  assert.equal(detail.page.data.recap.title,'第二场');
+  detail.page.previewPhoto({currentTarget:{dataset:{index:1}}});
+  assert.equal(detail.previews[0].current,photos[1]);
+  assert.deepEqual(detail.previews[0].urls,photos);
  });
  await test('ranking WXML is store-scoped and has no own standing',async()=>{const s=fs.readFileSync(path.join(root,'miniprogram/pages/ranking/index.wxml'),'utf8');assert(!/me\.score|me\.rank|my-standing|isMe|好友/.test(s));assert(s.includes('本店会员'));});
  console.log('TOTAL '+passed+' UI/structure tests passed; simulated Page only, not WeChat compiler.');

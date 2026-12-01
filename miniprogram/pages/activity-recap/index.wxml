@@ -1,0 +1,14 @@
+<view wx:if="{{loading}}" class="card muted">正在加载活动回顾…</view>
+<view wx:elif="{{error}}" class="card">
+ <view class="muted">{{error}}</view>
+ <button class="retry" size="mini" bindtap="loadRecap">重试</button>
+</view>
+<view wx:elif="{{recap}}" class="card recap-detail">
+ <view class="muted">{{recap.date}} · {{recap.category}}</view>
+ <view class="heading recap-title">{{recap.title}}</view>
+ <view class="recap-body">{{recap.body}}</view>
+ <view wx:if="{{recap.photos.length}}" class="photo-hint">点击照片查看大图</view>
+ <image wx:for="{{recap.photos}}" wx:key="*this" class="recap-photo" src="{{item}}" mode="aspectFit" data-index="{{index}}" bindtap="previewPhoto" lazy-load/>
+ <view wx:if="{{recap.photosUnavailable}}" class="muted">部分照片暂时无法加载</view>
+</view>
+<view wx:else class="card muted">这条活动回顾暂不可用。</view>

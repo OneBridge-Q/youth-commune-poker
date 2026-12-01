@@ -28,21 +28,16 @@
  <view wx:if="{{recapsLoading}}" class="empty-panel">正在加载活动回顾…</view>
  <view wx:elif="{{recapsError}}" class="empty-panel"><text>{{recapsError}}</text><button size="mini" bindtap="loadHome">重试</button></view>
  <view wx:elif="{{!recaps.length}}" class="empty-panel">精彩值得被记录。首批活动回顾将在活动结束后更新。</view>
- <view wx:for="{{recaps}}" wx:key="id" wx:for-item="recap" wx:for-index="recapIndex" class="recap-card">
-  <view wx:if="{{recap.photos.length}}" class="recap-photos">
-   <image class="recap-cover" src="{{recap.photos[0]}}" mode="aspectFill" data-index="{{recapIndex}}" data-photo="0" bindtap="previewRecap" lazy-load/>
-   <view wx:if="{{recap.photos.length>1}}" class="recap-thumbnails">
-    <block wx:for="{{recap.photos}}" wx:key="*this" wx:for-item="photo" wx:for-index="photoIndex">
-     <image wx:if="{{photoIndex>0}}" src="{{photo}}" mode="aspectFill" data-index="{{recapIndex}}" data-photo="{{photoIndex}}" bindtap="previewRecap" lazy-load/>
-    </block>
-   </view>
+ <navigator wx:for="{{recaps}}" wx:key="id" wx:for-item="recap" class="recap-card" url="{{recap.detailUrl}}" hover-class="none">
+  <view wx:if="{{recap.photos.length}}" class="recap-thumbnails">
+   <image wx:for="{{recap.photos}}" wx:key="*this" wx:for-item="photo" class="recap-cover" src="{{photo}}" mode="aspectFit" lazy-load/>
   </view>
   <view class="recap-content">
    <view class="recap-meta">{{recap.date}} · {{recap.category}}</view>
    <view class="event-title">{{recap.title}}</view>
    <view class="recap-body">{{recap.body}}</view>
-   <view wx:if="{{recap.photosUnavailable}}" class="event-meta">部分照片暂时无法加载</view>
+   <view class="recap-link">查看活动回顾 ›</view>
   </view>
- </view>
+ </navigator>
  <view class="home-footer"><view>红圈青年 · 深圳福田</view><view>以兴趣相遇，以共创同行。</view></view>
 </view>

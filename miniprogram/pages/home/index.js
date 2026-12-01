@@ -22,13 +22,15 @@ Page({
   }).catch(function(){if(seq===page._loadSeq)page.setData({eventsLoading:false,eventsError:'活动加载失败，请点击重试。'});});
   wx.cloud.callFunction({name:'activityRecaps',data:{action:'list'}}).then(function(r){
    if(seq!==page._loadSeq)return;
-   page.setData({recapsLoading:false,recaps:(r.result&&r.result.recaps)||[]});
+   const recaps=((r.result&&r.result.recaps)||[]).map(recap=>({
+    ...recap,detailUrl:'/pages/activity-recap/index?id='+encodeURIComponent(recap.id)
+   }));
+   page.setData({recapsLoading:false,recaps});
   }).catch(function(){if(seq===page._loadSeq)page.setData({recapsLoading:false,recapsError:'回顾暂未加载，请确认 activityRecaps 已部署。'});});
  },
  choosePillar:function(e){var p=e.currentTarget.dataset.pillar;if(this.data.pillars.indexOf(p)<0)return;this.setData({selectedPillar:p,products:p==='全部'?club.products:club.products.filter(function(x){return x.pillar===p;})});},
  openProduct:function(e){var id=e.currentTarget.dataset.id;if(club.findProduct(id))wx.navigateTo({url:'/pages/activities/index?product='+encodeURIComponent(id)});},
  openActivity:function(e){var id=e.currentTarget.dataset.id;if(id)wx.navigateTo({url:'/pages/activity-detail/index?id='+encodeURIComponent(id)});},
- previewRecap:function(e){var r=this.data.recaps[Number(e.currentTarget.dataset.index)],i=Number(e.currentTarget.dataset.photo);if(r&&r.photos&&r.photos.length)wx.previewImage({urls:r.photos,current:r.photos[i]||r.photos[0]});},
  onCoverError:function(e){var i=Number(e.currentTarget.dataset.index);if(Number.isInteger(i)&&this.data.events[i]){var patch={};patch['events['+i+'].posterSrc']='';this.setData(patch);}},
  goActivities:function(){wx.navigateTo({url:'/pages/activities/index'});},
  goCheckIn:function(){

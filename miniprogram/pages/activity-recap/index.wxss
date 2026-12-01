@@ -1,0 +1,5 @@
+.recap-title{margin:12rpx 0 20rpx}
+.recap-body{font-size:29rpx;line-height:1.8;white-space:pre-wrap;overflow-wrap:break-word}
+.photo-hint{margin-top:28rpx;font-size:25rpx;color:#78818C}
+.recap-photo{display:block;width:100%;height:420rpx;margin:16rpx 0;border-radius:16rpx;background:#F6F4F0}
+.retry{margin-top:20rpx}
