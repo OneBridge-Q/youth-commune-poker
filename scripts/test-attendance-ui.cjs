@@ -53,7 +53,7 @@ let passed=0;async function test(n,f){await f();passed++;console.log('PASS '+n);
   x.page.onShow();
   await tick();
   assert.equal(x.calls[1].data.token,token);
-  assert.equal(x.page.data.done,'签到成功 · 魅力值 +1');
+  assert.equal(x.page.data.done,'签到成功');
   const guest=load('check-in',()=>Promise.resolve({result:{registered:false}}));
   guest.page.onLoad();
   guest.page.onShow();

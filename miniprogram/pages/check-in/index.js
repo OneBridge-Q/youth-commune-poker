@@ -44,7 +44,7 @@ Page({
    const {result}=await wx.cloud.callFunction({name:'activityAttendance',data:{action:'storeCheckIn',token:this.token}});
    if(!result||!['checked_in','already_checked_in'].includes(result.status))throw Error('CHECK_IN_FAILED');
    this.token='';
-   this.setData({done:result.status==='checked_in'?'签到成功 · 魅力值 +1':'今天已签到'});
+   this.setData({done:result.status==='checked_in'?'签到成功':'今天已签到'});
   }catch(e){
    const error=String(e.errMsg||e.message||e);
    if(error.includes('STORE_CODE_EXPIRED'))this.token='';

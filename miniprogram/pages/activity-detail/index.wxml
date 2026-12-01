@@ -14,7 +14,7 @@
  </view>
  <view class="card"><view class="section-title">关于这次活动</view><view class="desc">{{activity.description||'与志同道合的朋友相聚，交流与成长。'}}</view></view>
  <view class="card">
-  <block wx:if="{{myStatus==='checked_in'}}"><view class="success">✓ 已确认到场</view><view class="muted">如为误签，请联系管理员撤销。签到不会自动发放战力值或魅力值。</view></block>
+  <block wx:if="{{myStatus==='checked_in'}}"><view class="success">✓ 已确认到场</view><view class="muted">如为误签，请联系管理员撤销。正式活动签到按活动日期计入魅力值，同一天只计 1 次。</view></block>
   <block wx:elif="{{myStatus==='applied'}}"><view class="success">✓ 你已报名 · 待签到</view><button disabled="{{busy}}" bindtap="cancel">取消报名</button></block>
   <button wx:elif="{{myStatus==='not_registered'}}" type="primary" bindtap="register">先注册成为会员</button>
   <block wx:elif="{{activity.feeFen>0}}"><button disabled="true">支付尚未开通</button><view class="muted">暂无法完成付费报名，请关注后续开放通知。</view></block>

@@ -1,11 +1,8 @@
 'use strict';
 const crypto=require('crypto');
 const QRCode=require('qrcode');
+const {countVisitDays,dayAt}=require('./visitDays');
 const CODE_KIND='qr-code';
-
-function dayAt(ms){
- return new Date(ms+28800000).toISOString().slice(0,10);
-}
 
 function key(...parts){
  return crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0,32);
@@ -23,8 +20,7 @@ async function handleStoreCheckIn(db,actor,event,now){
  if(event.action==='storeCheckInStatus'){
   if(!actor)return {registered:false};
   if(!active(actor))throw Error('MEMBER_NOT_ACTIVE');
-  const result=await db.collection('store_checkins').where({memberId:actor._id,kind:'visit'}).count();
-  return {registered:true,count:result.total};
+  return {registered:true,count:actor.isTest===true?0:await countVisitDays(db,actor._id)};
  }
  if(!actor)throw Error('REGISTER_REQUIRED');
  if(!active(actor))throw Error('MEMBER_NOT_ACTIVE');

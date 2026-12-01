@@ -52,7 +52,7 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
    const error=String(e.errMsg||e.message||e);
    const hints={
     PLACEMENT_TAKEN:'该名次已录入，或会员已有本场名次。更正前请撤销原记录。',
-    CHECK_IN_REQUIRED:'请先为该会员完成本场有效签到。',
+    CHECK_IN_REQUIRED:'请在「活动管理 → 名单与签到」确认同一场活动、同一位会员已签到。若已补签，请检查 championAdmin 是否已部署最新版。',
     ACTIVITY_NOT_ELIGIBLE:'请选择已开始的正式活动。',
     MEMBER_NOT_ELIGIBLE:'该会员不符合本场授奖条件。'
    };

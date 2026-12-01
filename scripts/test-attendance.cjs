@@ -1,6 +1,7 @@
 'use strict';
 // In-memory simulation. No network, no live cloud credentials, no real member writes.
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm');
+const {awardPlacement}=require('../cloudfunctions/championAdmin/placements');
 const {createService}=require('../cloudfunctions/activityAttendance/service');
 const {createRegistration,signupId}=require('../cloudfunctions/activityMember/registration');
 const {readParticipation}=require('../cloudfunctions/memberGrowth/participation');
@@ -137,6 +138,35 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
   const after=await readParticipation(db,'b');
   assert.equal(after.participated.length,0);
   assert.equal(after.applications.length,0);
+ });
+ await test('existing activity backfills accrue charm by event day and qualify for a championship',async()=>{
+  tables.members[0].role='superadmin';
+  tables.activity_signups=tables.activity_signups.filter(row=>row.memberId!=='a');
+  tables.champion_awards=[];
+  clock+=86400000;
+  const request={action:'backfill',activityId:'event',memberId:'a',expectedVersion:0,requestId:'request_0000000001'};
+  const backfill=await run(request);
+  const visitRows=tables.store_checkins;
+  delete tables.store_checkins;
+  ctx.OPENID='a-wx';
+  assert.equal((await run({action:'storeCheckInStatus'})).count,1);
+  tables.store_checkins=visitRows;
+  tables.store_checkins.push({_id:'v1',kind:'visit',memberId:'a',day:'2026-11-16'});
+  assert.equal((await run({action:'storeCheckInStatus'})).count,1);
+  tables.store_checkins.push({_id:'v2',kind:'visit',memberId:'a',day:'2026-11-17'});
+  assert.equal((await run({action:'storeCheckInStatus'})).count,2);
+  const award=await awardPlacement(db,'admin','event','a',1);
+  assert.equal(award.points,3);
+  assert.equal(tables.members.find(member=>member._id==='a').skillPoints,11);
+  assert.equal(tables.champion_awards[0].memberId,'a');
+  tables.store_checkins=[];
+  ctx.OPENID='admin-wx';
+  const revoke={action:'revoke',activityId:'event',signupId:backfill.id,expectedVersion:1,requestId:'request_0000000002',reason:'误签撤销'};
+  await assert.rejects(run(revoke),/REVOKE_PLACEMENTS_FIRST/);
+  delete tables.activities[0].firstPlacement;
+  await run(revoke);
+  ctx.OPENID='a-wx';
+  assert.equal((await run({action:'storeCheckInStatus'})).count,0);
  });
  await test('missing login rejected',async()=>{ctx.OPENID='';await assert.rejects(run({action:'list',activityId:'event'}),/UNAUTHENTICATED/);});
  await test('wrong app rejected',async()=>{ctx.APPID='wrong';await assert.rejects(run(command()),/APP_ID_MISMATCH/);});

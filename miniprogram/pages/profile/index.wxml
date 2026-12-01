@@ -18,7 +18,7 @@
      <view class="personal-score charm-score">
       <text class="score-label">我的魅力值</text>
       <text class="score-value">{{charmDisplay}}</text>
-      <text class="score-caption">累计门店签到</text>
+      <text class="score-caption">累计签到天数</text>
      </view>
     </view>
     <navigator class="score-rules-link" url="/pages/charisma/index" hover-class="score-rules-pressed">
