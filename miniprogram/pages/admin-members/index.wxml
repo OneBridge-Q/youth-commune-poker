@@ -1,13 +1,30 @@
-<view class="card">
- <view class="heading">指派门店管理员</view>
- <view class="muted">输入本店已注册会员的完整昵称。指派前请核对会员编号。</view>
- <input placeholder="完整昵称" value="{{keyword}}" bindinput="onKeyword" maxlength="32"/>
- <button type="primary" disabled="{{busy}}" bindtap="search">搜索会员</button>
- <view wx:if="{{error}}" class="muted">{{error}}</view>
- <view wx:if="{{searched&&!busy&&!members.length}}" class="muted">未找到可指派的同店会员。</view>
-</view>
-<view wx:for="{{members}}" wx:key="id" class="card">
- <view>{{item.nickname}}</view>
- <view wx:if="{{item.memberNo}}" class="muted">会员编号 {{item.memberNo}}</view>
- <button size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="confirm">指派为管理员</button>
-</view>
+<block wx:if="{{directory}}">
+ <view class="card">
+  <view class="heading">注册会员</view>
+  <view wx:if="{{directoryError}}" class="muted">{{directoryError}}</view>
+  <view wx:elif="{{!directoryRows.length&&!directoryBusy}}" class="muted">暂无注册会员。</view>
+  <view wx:for="{{directoryRows}}" wx:key="id" class="member-row">
+   <image wx:if="{{item.avatarSrc}}" class="member-avatar" src="{{item.avatarSrc}}" mode="aspectFill" data-index="{{index}}" binderror="avatarError"/>
+   <view wx:else class="member-avatar member-initial">{{item.initial}}</view>
+   <text class="member-name">{{item.nickname}}</text>
+  </view>
+  <button wx:if="{{nextCursor}}" size="mini" loading="{{directoryBusy}}" disabled="{{directoryBusy}}" bindtap="loadMore">加载更多</button>
+  <button wx:elif="{{directoryError}}" size="mini" bindtap="refreshDirectory">重新加载</button>
+  <view wx:elif="{{directoryBusy}}" class="muted">正在加载会员…</view>
+ </view>
+</block>
+<block wx:else>
+ <view class="card">
+  <view class="heading">指派门店管理员</view>
+  <view class="muted">输入本店已注册会员的完整昵称。指派前请核对会员编号。</view>
+  <input placeholder="完整昵称" value="{{keyword}}" bindinput="onKeyword" maxlength="32"/>
+  <button type="primary" disabled="{{busy}}" bindtap="search">搜索会员</button>
+  <view wx:if="{{error}}" class="muted">{{error}}</view>
+  <view wx:if="{{searched&&!busy&&!members.length}}" class="muted">未找到可指派的同店会员。</view>
+ </view>
+ <view wx:for="{{members}}" wx:key="id" class="card">
+  <view>{{item.nickname}}</view>
+  <view wx:if="{{item.memberNo}}" class="muted">会员编号 {{item.memberNo}}</view>
+  <button size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="confirm">指派为管理员</button>
+ </view>
+</block>

@@ -4,11 +4,24 @@ const handLabels={
 };
 
 Page({
- data:{loading:true,error:false,recaps:[]},
+ data:{loading:true,error:false,forbidden:false,preview:false,recaps:[]},
+ onLoad(options={}){
+  if(options.preview==='1'){
+   this.setData({preview:true});
+   wx.setNavigationBarTitle({title:'季度／年度回顾预览'});
+  }
+ },
  onShow(){this.load();},
  async load(){
-  this.setData({loading:true,error:false});
+  this.setData({loading:true,error:false,forbidden:false});
   try{
+   if(this.data.preview){
+    const admin=await wx.cloud.callFunction({name:'adminProfile'}).catch(()=>null);
+    if(!admin||!admin.result||!['admin','superadmin'].includes(admin.result.role)){
+     this.setData({forbidden:true,recaps:[]});
+     return;
+    }
+   }
    const {result}=await wx.cloud.callFunction({name:'activityMember',data:{action:'recaps'}});
    if(!result||!Array.isArray(result.recaps))throw Error('RECAPS_UNAVAILABLE');
    const recaps=result.recaps.map(recap=>({

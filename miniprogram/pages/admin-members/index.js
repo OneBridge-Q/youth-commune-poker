@@ -1,5 +1,46 @@
 Page({
- data:{keyword:'',members:[],searched:false,busy:false,error:''},
+ data:{keyword:'',members:[],searched:false,busy:false,error:'',
+  directory:false,directoryRows:[],nextCursor:'',directoryBusy:false,directoryError:''},
+ onLoad(options={}){
+  if(options.mode!=='directory')return;
+  this.setData({directory:true});
+  wx.setNavigationBarTitle({title:'注册会员'});
+  this.loadDirectory();
+ },
+ refreshDirectory(){
+  if(this.data.directoryBusy)return;
+  this.setData({directoryRows:[],nextCursor:''});
+  this.loadDirectory();
+ },
+ loadMore(){
+  if(this.data.nextCursor)this.loadDirectory(this.data.nextCursor);
+ },
+ async loadDirectory(cursor=''){
+  if(this.data.directoryBusy)return;
+  this.setData({directoryBusy:true,directoryError:''});
+  try{
+   const {result}=await wx.cloud.callFunction({name:'adminProfile',data:{action:'listMembers',cursor}});
+   if(!result||!Array.isArray(result.members)||typeof result.nextCursor!=='string')throw Error('DIRECTORY_FAILED');
+   const rows=result.members.map(member=>({...member,initial:Array.from(member.nickname)[0]}));
+   this.setData({
+    directoryRows:cursor?this.data.directoryRows.concat(rows):rows,
+    nextCursor:result.nextCursor
+   });
+  }catch(error){
+   const forbidden=String(error.errMsg||error.message||'').includes('FORBIDDEN');
+   if(forbidden){
+    this.setData({directoryRows:[],nextCursor:'',directoryError:'仅超级管理员可查看会员名单。'});
+   }else{
+    this.setData({directoryError:'会员名单加载失败，请重试。'});
+   }
+  }finally{
+   this.setData({directoryBusy:false});
+  }
+ },
+ avatarError(e){
+  const index=e.currentTarget.dataset.index;
+  if(this.data.directoryRows[index])this.setData({['directoryRows['+index+'].avatarSrc']:''});
+ },
  onKeyword(e){
   this.setData({keyword:e.detail.value,members:[],searched:false,error:''});
  },

@@ -6,11 +6,56 @@ const active=m=>m&&(!m.status||m.status==='active')&&m.isTest!==true;
 const admin=m=>active(m)&&['admin','superadmin'].includes(m.role)&&m.storeId;
 const candidate=(m,store)=>active(m)&&m.storeId===store&&(!m.role||m.role==='member');
 
+const MEMBER_PAGE_SIZE=40;
+
+async function memberDirectory(event){
+ const command=db.command;
+ const condition=command.and([
+  command.or([{status:'active'},{status:command.exists(false)}]),
+  {isTest:command.neq(true)}
+ ]);
+ const members=db.collection('members');
+ if(event.action==='memberCount'){
+  const result=await members.where(condition).count();
+  return {total:result.total};
+ }
+
+ const cursor=event.cursor===undefined?'':event.cursor;
+ if(typeof cursor!=='string'||cursor.length>128)throw Error('INVALID_CURSOR');
+ const filter=cursor?command.and([condition,{_id:command.gt(cursor)}]):condition;
+ const result=await members.where(filter)
+  .field({_id:true,nickname:true,avatarFileID:true})
+  .orderBy('_id','asc').limit(MEMBER_PAGE_SIZE+1).get();
+ const rows=result.data.slice(0,MEMBER_PAGE_SIZE);
+ const fileIDs=[...new Set(rows.map(member=>member.avatarFileID).filter(id=>typeof id==='string'&&id.startsWith('cloud://')))];
+ const urls=new Map();
+ if(fileIDs.length){
+  try{
+   const images=await cloud.getTempFileURL({fileList:fileIDs.map(fileID=>({fileID,maxAge:600}))});
+   for(const file of images.fileList||[]){
+    if(file.status===0&&/^https:\/\//.test(file.tempFileURL||''))urls.set(file.fileID,file.tempFileURL);
+   }
+  }catch(error){
+   console.warn('[adminProfile:avatars]',error.errCode||'UNAVAILABLE');
+  }
+ }
+ return {
+  members:rows.map(member=>({
+   id:member._id,nickname:member.nickname||'红圈会员',avatarSrc:urls.get(member.avatarFileID)||''
+  })),
+  nextCursor:result.data.length>MEMBER_PAGE_SIZE?rows[rows.length-1]._id:''
+ };
+}
+
 exports.main=async (event={})=>{
  const {OPENID,APPID}=cloud.getWXContext();
  if(!OPENID)throw Error('UNAUTHENTICATED');
  if(APPID&&APPID!==APP_ID)throw Error('APP_ID_MISMATCH');
  const actor=await findMember(db,OPENID);
+ if(event.action==='memberCount'||event.action==='listMembers'){
+  if(!active(actor)||actor.role!=='superadmin')throw Error('FORBIDDEN');
+  return memberDirectory(event);
+ }
  if(!admin(actor))throw Error('FORBIDDEN');
  if(!event.action)return {storeId:actor.storeId,role:actor.role};
 

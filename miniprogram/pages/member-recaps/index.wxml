@@ -1,9 +1,11 @@
 <view wx:if="{{loading}}" class="card muted">正在加载活动回顾…</view>
+<view wx:elif="{{forbidden}}" class="card muted">请使用管理员账号查看回顾预览。</view>
 <view wx:elif="{{error}}" class="card">
  <view>活动回顾加载失败</view>
  <button size="mini" bindtap="load">重试</button>
 </view>
 <block wx:else>
+ <view wx:if="{{preview}}" class="card muted">预览当前管理员账号的季度或年度回顾。</view>
  <view wx:for="{{recaps}}" wx:key="label" wx:for-item="recap" class="card">
   <view class="heading">{{recap.label}}回顾</view>
   <view class="muted recap-row">到场 {{recap.activityCount}} 次 · 填写问卷 {{recap.responseCount}} 次</view>

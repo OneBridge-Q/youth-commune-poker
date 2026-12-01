@@ -1,14 +1,14 @@
 const SIGNED_OUT='redcircle:signed-out';
 function displayScore(value){return typeof value==='number'&&isFinite(value)?String(value):'0';}
 Page({
- data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,adminExpanded:true,champions:[],championPreview:[],recapLabels:[],myActivities:[],activityPreview:[],showAllActivities:false,showAllChampions:false,activitiesLoading:false,activitiesError:'',championsLoading:false,championsError:''},
+ data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,memberCount:null,adminExpanded:true,champions:[],championPreview:[],recapLabels:[],myActivities:[],activityPreview:[],showAllActivities:false,showAllChampions:false,activitiesLoading:false,activitiesError:'',championsLoading:false,championsError:''},
  onLoad:function(){wx.setNavigationBarTitle({title:'我的 · 红圈青年'});},
  onShow:function(){this.loadProfile();},
  onHide:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
  onUnload:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
  loadProfile:function(){
   var page=this,seq=(page._seq||0)+1;page._seq=seq;
-  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],recapLabels:[],myActivities:[],activityPreview:[],activitiesError:'',championsError:''});
+  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],recapLabels:[],myActivities:[],activityPreview:[],activitiesError:'',championsError:''});
   if(wx.getStorageSync(SIGNED_OUT)){
    page.setData({loading:false,signedOut:true});
    return;
@@ -27,9 +27,18 @@ Page({
    page.loadStoreCheckInCount(seq);page.loadMyActivities(seq);page.loadChampions(seq);
    wx.cloud.callFunction({name:'adminProfile'}).then(function(r){if(seq!==page._seq)return;
     const isAdmin=!!(r.result&&['admin','superadmin'].includes(r.result.role));
-    page.setData({isAdmin});
-    if(isAdmin)page.loadAdminCode();}).catch(function(){if(seq===page._seq)page.setData({isAdmin:false});});
+    const isSuperAdmin=isAdmin&&r.result.role==='superadmin';
+    page.setData({isAdmin,isSuperAdmin});
+    if(isAdmin)page.loadAdminCode();
+    if(isSuperAdmin)page.loadMemberCount(seq);}).catch(function(){if(seq===page._seq)page.setData({isAdmin:false});});
   }).catch(function(){if(seq===page._seq)page.setData({loading:false,error:'个人资料暂未加载，请重试。',isAdmin:false});});
+ },
+ loadMemberCount:function(seq){
+  wx.cloud.callFunction({name:'adminProfile',data:{action:'memberCount'}}).then(({result})=>{
+   if(seq===this._seq&&result&&Number.isSafeInteger(result.total)&&result.total>=0){
+    this.setData({memberCount:result.total});
+   }
+  }).catch(()=>{/* The directory remains available when the count fails. */});
  },
  async loadAdminCode(){
   const seq=this._seq;
