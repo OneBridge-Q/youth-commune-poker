@@ -50,6 +50,7 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
  await test('ranking switches boards and appends rows when reaching the bottom',async()=>{
   const view=pageAt('ranking',({data})=>Promise.resolve({result:{
    board:data.board,scope:'store',storeId:'store-001',nextOffset:data.offset?null:40,
+   scoringBasis:data.board==='charisma'?'quarter-attendance-days':'lifetime-skill-points',
    period:data.board==='charisma'?{key:'2026-Q4',label:'2026年第4季度'}:null,
    rows:[{key:'row-'+data.offset,nickname:data.board+data.offset,rank:data.offset+1,score:3}]
   }}));

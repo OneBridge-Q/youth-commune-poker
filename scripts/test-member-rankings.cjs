@@ -17,9 +17,16 @@ let collections,context,clock,denied,reads;
 const clone=value=>structuredClone(value);
 function check(name){reads.push(name);if(denied===name)throw Error('permission denied');if(!collections[name])throw Error('database collection not exists');}
 class Query{
- constructor(name,filter){this.name=name;this.filter=filter;this.size=100;}
+ constructor(name,filter){this.name=name;this.filter=filter;this.size=100;this.order='';}
  limit(n){this.size=n;return this;}
- async get(){check(this.name);return {data:clone(collections[this.name].filter(x=>matches(x,this.filter)).slice(0,this.size))};}
+ field(){return this;}
+ orderBy(key){this.order=key;return this;}
+ async get(){
+  check(this.name);
+  const rows=collections[this.name].filter(row=>matches(row,this.filter));
+  if(this.order)rows.sort((a,b)=>a[this.order]<b[this.order]?-1:a[this.order]>b[this.order]?1:0);
+  return {data:clone(rows.slice(0,this.size))};
+ }
 }
 class Aggregate{
  constructor(name){this.name=name;this.steps=[];}
@@ -55,9 +62,21 @@ function reset(){
   {_id:'blocked',nickname:'停用',storeId:'store-001',skillPoints:800,status:'blocked'},
   {_id:'tester',nickname:'测试',storeId:'store-001',skillPoints:700,isTest:true},
   {_id:'zero',nickname:'零分',storeId:'store-001',skillPoints:0}
- ],member_identities:[],charisma_ledger:[]};
+ ],member_identities:[],store_checkins:[],activities:[],activity_signups:[]};
 }
-function entry(id,memberId,delta,extra={}){return Object.assign({_id:id,memberId,status:'posted',isTest:false,periodKey:'2026-Q4',effectiveAt:new Date('2026-11-15T12:00:00+08:00'),kind:'earn',source:'knowledge_sharing',rankingDelta:delta},extra);}
+function visit(memberId,day,extra={}){
+ collections.store_checkins.push({_id:'v'+collections.store_checkins.length,memberId,day,kind:'visit',...extra});
+}
+function attend(memberId,activityId,day,extra={},activityFields={}){
+ if(!collections.activities.some(row=>row._id===activityId)){
+  collections.activities.push({_id:activityId,startDate:day,status:'published',...activityFields});
+ }
+ collections.activity_signups.push({_id:'s'+collections.activity_signups.length,
+  memberId,activityId,status:'attendance_only',attendance:{status:'checked_in'},...extra});
+}
+function visitDays(memberId,days){
+ for(let i=0;i<days;i++)visit(memberId,new Date(Date.UTC(2026,9,1+i)).toISOString().slice(0,10));
+}
 let passed=0;async function test(name,fn){reset();await fn();passed++;console.log('PASS '+name);}
 (async()=>{
  await test('default is own store, including caller; local ties 1/1/3',async()=>{const r=await run({board:'battle'});assert.equal(r.scope,'store');assert.equal(r.storeId,'store-001');assert.deepEqual(r.rows.map(x=>[x.nickname,x.rank,x.score]),[['本人',1,120],['同店乙',1,120],['同店丙',3,60]]);assert.equal(r.me,undefined);});
@@ -72,14 +91,43 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
  await test('system read must be explicit even when store is missing',async()=>{delete collections.members[0].storeId;await assert.rejects(run({}),/MEMBER_STORE_REQUIRED/);assert.equal((await run({scope:'system'})).scope,'system');});
  await test('empty store returns empty, not global fallback',async()=>{collections.members[0].storeId='empty-store';collections.members[0].skillPoints=0;assert.equal((await run({})).rows.length,0);});
  await test('test/disabled/hidden profiles excluded',async()=>{for(const scope of ['store','system']){const r=await run({scope});assert(!r.rows.some(x=>['隐藏','停用','测试','零分'].includes(x.nickname)));}});
- await test('quarter earnings filtered by member store, not brand or ledger hint',async()=>{collections.charisma_ledger=[entry('1','a',100),entry('2','b',100),entry('3','c',20),entry('4','d',999,{storeId:'store-001'})];const r=await run({board:'charisma'});assert.deepEqual(r.rows.map(x=>[x.nickname,x.rank,x.score]),[['本人',1,100],['同店乙',1,100],['同店丙',3,20]]);});
- await test('quarter system scope works across stores',async()=>{collections.charisma_ledger=[entry('1','a',10),entry('2','d',99)];assert.deepEqual((await run({board:'charisma',scope:'system'})).rows.map(x=>x.score),[99,10]);});
- await test('balance is not a quarter score',async()=>{const r=await run({board:'charisma'});assert.equal(r.rows.length,0);assert.equal(collections.members[0].rewardPoints,900);});
- await test('contributions and corrections count; redemptions/refunds do not',async()=>{collections.charisma_ledger=[entry('1','a',100),entry('2','a',-10,{kind:'adjustment'}),entry('3','a',-60,{kind:'redeem'}),entry('4','a',60,{kind:'redemption_refund'})];assert.equal((await run({board:'charisma'})).rows[0].score,90);});
- await test('poker and chip conversions excluded',async()=>{collections.charisma_ledger=[entry('1','a',1000,{source:'poker_win'}),entry('2','a',500,{source:'chip_conversion'}),entry('3','a',5)];assert.equal((await run({board:'charisma'})).rows[0].score,5);});
- await test('test/voided/unlabelled ledger entries excluded',async()=>{collections.charisma_ledger=[entry('1','a',10,{isTest:true}),entry('2','a',20,{status:'voided'}),entry('3','a',30,{isTest:undefined})];assert.equal((await run({board:'charisma'})).rows.length,0);});
- await test('quarter lower bound inclusive upper bound exclusive',async()=>{collections.charisma_ledger=[entry('1','a',11,{effectiveAt:new Date('2026-10-01T00:00:00+08:00')}),entry('2','a',99,{effectiveAt:new Date('2027-01-01T00:00:00+08:00')})];assert.equal((await run({board:'charisma'})).rows[0].score,11);});
- await test('quarter switch preserves balance and history',async()=>{collections.charisma_ledger=[entry('1','a',23),entry('2','a',7,{periodKey:'2027-Q1',effectiveAt:new Date('2027-01-01T00:00:00+08:00')})];const before=clone(collections);clock=Date.parse('2027-01-01T00:00:00+08:00');const r=await run({board:'charisma'});assert.equal(r.period.key,'2027-Q1');assert.equal(r.rows[0].score,7);assert.deepEqual(collections,before);});
+ await test('quarter attendance counts QR and backfills once per day by activity date',async()=>{
+  visit('a','2026-11-15');
+  attend('a','one','2026-11-15');
+  attend('a','two','2026-11-16',{attendance:{status:'checked_in',checkedInAt:new Date('2027-01-01')}});
+  attend('b','one','2026-11-15',{status:'applied'});
+  attend('d','one','2026-11-15');
+  visitDays('d',5);
+  const board=await run({board:'charisma'});
+  assert.equal(board.scoringBasis,'quarter-attendance-days');
+  assert.deepEqual(board.rows.map(row=>[row.nickname,row.score]),[['本人',2],['同店乙',1]]);
+  assert.equal((await run({board:'charisma',scope:'system'})).rows[0].nickname,'分店用户');
+ });
+ await test('excluded attendance and members never affect the charm board',async()=>{
+  attend('a','cancelled','2026-11-15',{}, {status:'cancelled'});
+  attend('a','test','2026-11-16',{}, {isTest:true});
+  attend('a','revoked','2026-11-17',{attendance:{status:'revoked'}});
+  attend('a','test2','2026-11-18',{attendance:{status:'checked_in',isTest:true}});
+  attend('a','test3','2026-11-19',{isTest:true});
+  attend('a','pending','2026-11-20',{status:'walk_in_pending'});
+  for(const memberId of ['tester','blocked','hidden'])visit(memberId,'2026-11-15');
+  visit('a','2026-11-16',{kind:'qr-code'});
+  assert.equal((await run({board:'charisma'})).rows.length,0);
+ });
+ await test('quarter date boundaries include local midnight, and rollover keeps history',async()=>{
+  visit('a','2026-09-30');
+  visit('a','2026-10-01');
+  attend('a','edge','2026-12-31',{}, {startsAt:new Date('2026-12-31T15:59:59Z')});
+  attend('a','next','2027-01-01',{}, {startsAt:new Date('2026-12-31T16:00:00Z')});
+  const before=clone(collections);
+  const current=await run({board:'charisma'});
+  assert.equal(current.rows[0].score,2);
+  clock=Date.parse('2026-12-31T16:00:00Z');
+  const next=await run({board:'charisma'});
+  assert.equal(next.period.key,'2027-Q1');
+  assert.equal(next.rows[0].score,1);
+  assert.deepEqual(collections,before);
+ });
  await test('battle values survive quarterly reset',async()=>{clock=Date.parse('2027-01-01T00:01:00+08:00');assert.equal((await run({})).rows[0].score,120);});
  await test('client dates/scores cannot alter server quarter or stored values',async()=>{const before=clone(collections);const r=await run({board:'charisma',now:'2099-01-01',periodKey:'2099-Q1',score:999});assert.equal(r.period.key,'2026-Q4');assert.deepEqual(collections,before);});
  await test('linked identity uses member store rather than client values',async()=>{context.OPENID='new';collections.member_identities=[{_id:'wx_'+crypto.createHash('sha256').update(APP_ID+':new').digest('hex'),memberId:'d',status:'active'}];assert.equal((await run({storeId:'store-001'})).storeId,'store-002');});
@@ -90,16 +138,22 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
  await test('missing login denied',async()=>{context.OPENID='';await assert.rejects(run({scope:'system'}),/UNAUTHENTICATED/);});
  await test('unknown board denied',async()=>assert.rejects(run({board:'unknown'}),/INVALID_BOARD/));
  await test('private identifiers and balances excluded from ranking rows',async()=>{for(const scope of ['store','system']){const r=await run({scope});r.rows.forEach(x=>assert.deepEqual(Object.keys(x).sort(),['key','nickname','rank','score']));assert.equal(r.me,undefined);assert(!JSON.stringify(r).includes('openid'));assert(!JSON.stringify(r).includes('rewardPoints'));}});
- await test('missing ledger explicitly reported',async()=>{delete collections.charisma_ledger;await assert.rejects(run({board:'charisma'}),/CHARISMA_LEDGER_NOT_READY/);});
+ await test('activity check-ins still count when the store collection has not been created',async()=>{
+  delete collections.store_checkins;
+  attend('a','one','2026-11-15');
+  assert.equal((await run({board:'charisma'})).rows[0].score,1);
+  collections.store_checkins=[];
+  denied='store_checkins';
+  await assert.rejects(run({board:'charisma'}),/permission denied/);
+ });
  await test('data read error does not produce a global fallback',async()=>{denied='members';await assert.rejects(run({}),/permission denied/);});
  await test('store filter occurs before pagination',async()=>{for(let i=0;i<120;i++)collections.members.push({_id:'other-'+i,nickname:'其他店'+i,skillPoints:10000+i,storeId:'store-002'});assert.equal((await run({})).rows.length,3);assert.equal((await run({scope:'system'})).nextOffset,40);});
- await test('quarter pagination also applies after store selection',async()=>{for(let i=0;i<110;i++){const id='other-'+i;collections.members.push({_id:id,nickname:id,storeId:'store-002'});collections.charisma_ledger.push(entry('other-'+i,id,1000+i));}collections.charisma_ledger.push(entry('own','a',1));assert.deepEqual((await run({board:'charisma'})).rows.map(x=>x.score),[1]);});
  await test('both boards page beyond 100 and preserve ties across page boundaries',async()=>{
   for(let i=0;i<110;i++){
    const id='own-'+String(i).padStart(3,'0');
-   const score=i<10?200:i<100?180:170-i;
+   const score=i<10?3:i<100?2:1;
    collections.members.push({_id:id,nickname:id,storeId:'store-001',skillPoints:score});
-   collections.charisma_ledger.push(entry(id,id,score));
+   visitDays(id,score);
   }
   for(const board of ['battle','charisma']){
    let offset=0,periodKey,rows=[];
@@ -110,11 +164,10 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
     periodKey=page.period?.key;
    }while(offset!==null);
    assert.equal(rows.length,board==='battle'?113:110);
-   assert.equal(rows[40].rank,11);
-   assert.equal(rows[80].rank,11);
+   assert.equal(rows[40].rank,board==='battle'?14:11);
+   assert.equal(rows[80].rank,board==='battle'?14:11);
    assert.equal(new Set(rows.map(row=>row.key)).size,rows.length);
-   assert.equal(rows[100].rank,101);
-   if(board==='battle')assert.deepEqual(rows.slice(100,103).map(row=>row.rank),[101,101,103]);
+   assert.equal(rows[105].rank,board==='battle'?104:101);
   }
  });
  await test('aborts a quarterly continuation at a quarter boundary',async()=>{

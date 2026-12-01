@@ -1,6 +1,6 @@
 'use strict';
 const OFFSET = 8 * 60 * 60 * 1000;
-const SOURCES = ['activity_organization', 'knowledge_sharing', 'volunteering', 'community_contribution'];
+function dayAt(ms) { return new Date(ms + OFFSET).toISOString().slice(0, 10); }
 function quarterAt(now) {
   const date = new Date(now);
   if (!Number.isFinite(date.getTime())) throw new Error('INVALID_SERVER_TIME');
@@ -10,10 +10,9 @@ function quarterAt(now) {
   const month = (quarter - 1) * 3;
   const start = Date.UTC(year, month, 1) - OFFSET;
   const end = Date.UTC(year, month + 3, 1) - OFFSET;
-  const day = ms => new Date(ms + OFFSET).toISOString().slice(0, 10);
   return { key: year + '-Q' + quarter, label: year + '年第' + quarter + '季度',
-    start, end, startDate: day(start), endDate: day(end - 1),
-    nextResetDate: day(end), timezone: 'Asia/Shanghai' };
+    start, end, startDate: dayAt(start), endDate: dayAt(end - 1),
+    nextResetDate: dayAt(end), timezone: 'Asia/Shanghai' };
 }
 function isEligible(member) {
   return !!member && (member.status === undefined || member.status === 'active') &&
@@ -25,17 +24,6 @@ function visibleFilter(command, prefix) {
   const legacy = {}; legacy[p + 'status'] = command.exists(false);
   const flags = {}; flags[p + 'isTest'] = command.neq(true); flags[p + 'rankVisible'] = command.neq(false);
   return command.and([command.or([active, legacy]), flags]);
-}
-function ledgerFilter(command, period) {
-  return command.and([
-    { status: 'posted', isTest: false, periodKey: period.key,
-      source: command.in(SOURCES),
-      effectiveAt: command.gte(new Date(period.start)).and(command.lt(new Date(period.end))) },
-    command.or([
-      { kind: 'earn', rankingDelta: command.gt(0) },
-      { kind: 'adjustment', rankingDelta: command.neq(0) }
-    ])
-  ]);
 }
 function positive(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
@@ -52,4 +40,4 @@ function publicRows(rows, memberId, offset = 0, firstRank = offset + 1) {
       isMe: row._id === memberId };
   });
 }
-module.exports = { quarterAt, isEligible, visibleFilter, ledgerFilter, positive, publicRows };
+module.exports = { quarterAt, dayAt, isEligible, visibleFilter, positive, publicRows };

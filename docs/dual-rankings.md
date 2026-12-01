@@ -8,12 +8,11 @@
 - 不再读取 member_friendships，删除闲置 friends.js 模块。已有好友集合可保留，本次不删数据库。
 - 个人分值仍放「我的」顶部，不恢复天梯个人成绩卡；本人符合条件时作为本店榜的普通一行参与排名。
 
-## 双榜口径不变
+## 双榜口径
 - 战力值榜读取 members.skillPoints 的有效正分，长期保留，不随季度归零。
-- 魅力值榜读取 charisma_ledger 中北京时间本自然季度的有效贡献获得与纠错值；不按 rewardPoints 余额排序。
-- 兑换不降低季度榜分；换季不清空可兑换余额，不删除历史流水。
-- 只允许既有 community_contribution、knowledge_sharing、activity_organization、volunteering 来源。已入账且明确非测试；牌局输赢、筹码/战力转换、兑换和退款不计季度榜分。
-- 测试、停用、隐藏排名、无有效正分的会员不展示；每页 40 位，滑到底部加载下一页，同分并列（1、1、3），跨页同分沿用相同名次。
+- 魅力榜按北京时间本自然季度内的签到天数排名。门店扫码按到店日期，正式活动签到和补录按活动日期，同一会员同一天仅计一次。
+- 测试活动、已取消活动、已撤销签到、测试和停用会员及隐藏排名的会员均不计入。个人页显示累计签到天数，天梯显示当季签到天数。
+- 每页 40 位，滑到底部加载下一页，同分并列（1、1、3），跨页同分沿用相同名次。
 
 ## 查询接口
 现有云函数 memberRankings 增加 scope：
@@ -45,13 +44,13 @@ board 支持 battle / charisma；scope 省略时为 store，只接受 store / sy
 ## 部署
 1. git pull --ff-only origin main。
 2. 重新部署整个 cloudfunctions/memberRankings 目录，选择「上传并部署：云端安装依赖」。
-3. 本次无需新增任何集合；沿用 members、member_identities、charisma_ledger 的仅管理端读写规则。无需填写或删除 member_friendships。
+3. 本次无需新增任何集合；沿用 members、member_identities、store_checkins、activities、activity_signups 的仅管理端读写规则。无需填写或删除 member_friendships。
 4. 编译，确认标题为「本店天梯榜」，本店双榜无好友文案，无全系统切换按钮。
 5. 上传并设为体验版后让会员验证。原有会员ID、数据、余额、首页和个人中心布局不变。
 
 ## 验证与限制
-node scripts/test-member-rankings.cjs：38项本地云数据库模拟测试，覆盖同品牌跨门店隔离、本人参与、门店缺失、全系统显式查询、伪造参数、季度切换、并列排名与隐私输出。
-node scripts/test-profile-ui.cjs --ranking-only：10项本地页面/结构模拟测试，覆盖接口范围校验、旧接口拒绝、错误提示、异步过期响应和无个人成绩卡。
+node scripts/test-member-rankings.cjs：本地云数据库模拟测试，覆盖同品牌跨门店隔离、本人参与、门店缺失、全系统显式查询、伪造参数、季度切换、并列排名与隐私输出。
+node scripts/test-profile-ui.cjs --ranking-only：本地页面/结构模拟测试，覆盖接口范围校验、旧接口拒绝、错误提示、异步过期响应和无个人成绩卡。
 
-本次运行以上48项，不以此代替真实云环境聚合、索引和微信真机验收。scripts/test-profile-ui.cjs 不带参数仍可执行首页和个人中心回归测试。
+以上测试，不以此代替真实云环境聚合、索引和微信真机验收。scripts/test-profile-ui.cjs 不带参数仍可执行首页和个人中心回归测试。
 规模扩大后需评估聚合索引/性能及分页；正式赛季结算仍需冻结快照，而非依赖即时榜。不得为填充排名编造正式分值。

@@ -37,6 +37,7 @@ Page({
     throw Error('STORE_RANKINGS_UPDATE_REQUIRED');
    }
    if(offset&&data.storeId!==storeId)return this.load();
+   if(board==='charisma'&&data.scoringBasis!=='quarter-attendance-days')throw Error('STORE_RANKINGS_UPDATE_REQUIRED');
    if(data.board!==board||!Array.isArray(data.rows)||
       (data.nextOffset!==null&&(!Number.isSafeInteger(data.nextOffset)||data.nextOffset<=offset))){
     throw Error('INVALID_RANKING_RESPONSE');
@@ -52,7 +53,6 @@ Page({
    const message=needsRegister?'注册成为会员后即可查看本店天梯榜。':
     text.includes('STORE_RANKINGS_UPDATE_REQUIRED')?'本店榜服务需要更新，请重新部署 memberRankings。':
     text.includes('MEMBER_STORE_REQUIRED')?'尚未设置所属门店，请联系管理员。':
-    text.includes('CHARISMA_LEDGER_NOT_READY')?'季度魅力榜的积分流水尚未配置，请联系管理员。':
     text.includes('FUNCTION_NOT_FOUND')?'本店榜服务尚未部署，请联系管理员。':'本店榜加载失败，请稍后重试。';
    this.setData(offset?{loadingMore:false,moreError:message}:{loading:false,error:message,needsRegister});
   }
