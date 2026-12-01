@@ -5,7 +5,7 @@ const {readParticipation,stamp}=require('./participation');
 const GAMES=['结对德州','明牌德州','技能德州'];
 
 function feedbackStatus(activity,signup){
- if(!activity.feedbackOpenedAt||!signup||signup.status!=='applied'||signup.attendance?.status!=='checked_in')return 'closed';
+ if(!activity.feedbackOpenedAt||!signup||!['applied','attendance_only'].includes(signup.status)||signup.attendance?.status!=='checked_in')return 'closed';
  return signup.feedback?'submitted':'open';
 }
 

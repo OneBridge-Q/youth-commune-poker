@@ -5,16 +5,35 @@
  <view class="numbers"><view><text>{{stats.registered}}</text>已报名</view><view><text>{{stats.checkedIn}}</text>已签到</view><view><text>{{stats.notCheckedIn}}</text>未签到</view></view>
  <view class="muted">确认参加本场活动的会员。<text wx:if="{{pendingArrivals}}"> 当前有 {{pendingArrivals}} 条现场签到申请。</text></view>
 </view>
+<view wx:if="{{canBackfill}}" class="card">
+ <view class="heading">补录签到</view>
+ <view class="muted">搜索实际到场的会员，未报名也可补签。</view>
+ <view class="search">
+  <input placeholder="输入会员昵称" value="{{memberKeyword}}" bindinput="onMemberKeyword" bindconfirm="findMembers" confirm-type="search" maxlength="32"/>
+  <button size="mini" disabled="{{busy||memberSearching}}" loading="{{memberSearching}}" bindtap="findMembers">搜索会员</button>
+ </view>
+ <view wx:if="{{memberError}}" class="error">{{memberError}}</view>
+ <view wx:if="{{memberSearched&&!candidates.length&&!memberSearching}}" class="muted">没有找到匹配的会员。</view>
+ <view wx:for="{{candidates}}" wx:key="id" class="backfill-member">
+  <image wx:if="{{item.avatarSrc}}" src="{{item.avatarSrc}}" mode="aspectFill" class="backfill-avatar" />
+  <view class="backfill-member-info">
+   <view class="person-name">{{item.nickname}}</view>
+   <view class="muted">会员 {{item.memberNo}} · {{item.registered?'已报名':'未报名'}}</view>
+  </view>
+  <button size="mini" disabled="{{busy||memberSearching||item.checkedIn}}" data-id="{{item.id}}" bindtap="confirmBackfill">{{item.checkedIn?'已签到':'补签'}}</button>
+ </view>
+ <view wx:if="{{memberPartial}}" class="muted">仅显示前 15 位，请输入更完整的昵称。</view>
+</view>
 <view class="card">
  <view class="search"><input placeholder="按会员昵称搜索" value="{{keyword}}" bindinput="onKeyword" maxlength="32"/><button size="mini" disabled="{{busy||loading}}" bindtap="search">搜索 / 刷新</button></view>
  <view class="tabs"><button size="mini" class="{{filter==='all'?'active':''}}" data-filter="all" bindtap="chooseFilter">全部</button><button size="mini" class="{{filter==='not_checked_in'?'active':''}}" data-filter="not_checked_in" bindtap="chooseFilter">未签到</button><button size="mini" class="{{filter==='checked_in'?'active':''}}" data-filter="checked_in" bindtap="chooseFilter">已签到</button></view>
  <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{loading}}" class="muted">正在加载名单…</view>
  <view wx:if="{{activity&&!canCheckIn}}" class="muted">当前不能新增签到；开场前2小时开放，未发布或已取消的活动不开放。误签仍可撤销。</view>
  <view wx:for="{{rows}}" wx:key="id" class="person">
-  <view class="person-main"><view class="person-name">{{item.nickname}}</view><view class="muted">{{item.attendanceStatus==='checked_in'?'已签到 · '+item.checkedInAt:(item.walkInPending?'现场签到申请 · 待确认':'未签到')}}</view><view wx:if="{{item.isTest}}" class="test-label">测试记录</view></view>
+  <view class="person-main"><view class="person-name">{{item.nickname}}</view><view class="muted">{{item.attendanceStatus==='checked_in'?'已签到 · '+item.checkedInAt:(item.walkInPending?'现场签到申请 · 待确认':'未签到')}}<text wx:if="{{item.attendanceOnly}}"> · 无报名补签</text></view><view wx:if="{{item.isTest}}" class="test-label">测试记录</view></view>
   <view class="person-actions"><button wx:if="{{item.attendanceStatus!=='checked_in'}}" size="mini" type="primary" disabled="{{busy||loading||!canCheckIn}}" data-id="{{item.id}}" bindtap="checkIn">确认签到</button><button wx:else size="mini" disabled="{{busy||loading}}" data-id="{{item.id}}" bindtap="openRevoke">撤销误签</button><button size="mini" disabled="{{busy||loading}}" data-id="{{item.id}}" bindtap="history">操作记录</button></view>
  </view>
  <view wx:if="{{!loading&&!rows.length}}" class="muted">没有符合条件的签到记录。</view>
  <button wx:if="{{nextOffset!==null}}" disabled="{{busy||loading}}" bindtap="more">加载更多</button>
 </view>
-<view wx:if="{{revokeTarget}}" class="overlay"><view class="dialog"><view class="heading">撤销 {{revokeTarget.nickname}} 的签到</view><view class="muted">原报名保留，已参加次数与成长履历同步修正。</view><textarea value="{{reason}}" bindinput="onReason" maxlength="200" placeholder="请说明误签原因（2—200个字符）"/><button type="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="revoke">确认撤销</button><button disabled="{{busy}}" bindtap="closeRevoke">返回</button><view wx:if="{{error}}" class="error">{{error}}</view></view></view>
+<view wx:if="{{revokeTarget}}" class="overlay"><view class="dialog"><view class="heading">撤销 {{revokeTarget.nickname}} 的签到</view><view class="muted">{{revokeTarget.attendanceOnly?'撤销后将移除该次参加记录。':'原报名保留，已参加次数与成长履历同步修正。'}}</view><textarea value="{{reason}}" bindinput="onReason" maxlength="200" placeholder="请说明误签原因（2—200个字符）"/><button type="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="revoke">确认撤销</button><button disabled="{{busy}}" bindtap="closeRevoke">返回</button><view wx:if="{{error}}" class="error">{{error}}</view></view></view>

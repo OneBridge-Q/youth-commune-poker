@@ -24,7 +24,7 @@ exports.main=async function(){
  const events=[],joined=day(member.joinedAt||member.createdAt);
  if(joined)events.push({id:'joined',kind:'joined',date:joined,title:'加入青年公社',detail:'成长旅程从这里开始'});
  applied.forEach(a=>events.push({id:'apply:'+a.activityId,kind:'registration',date:a.registeredAt.slice(0,10)||a.startDate||'',title:'报名活动 · '+a.title,detail:'待签到，报名不代表实际到场'}));
- attended.forEach(a=>events.push({id:'attend:'+a.activityId,kind:'attendance',date:a.checkedInAt.slice(0,10),title:'参加了 · '+a.title,detail:'管理员已确认到场 · 活动日期 '+a.startDate+' · '+a.checkedInAt+' 签到'}));
+ attended.forEach(a=>events.push({id:'attend:'+a.activityId,kind:'attendance',date:a.backfilled?a.startDate:a.checkedInAt.slice(0,10),title:'参加了 · '+a.title,detail:a.backfilled?'管理员补录 · '+a.checkedInAt:'管理员已确认到场 · 活动日期 '+a.startDate+' · '+a.checkedInAt+' 签到'}));
  champions.forEach(c=>events.push({id:'champion:'+c._id,kind:'champion',date:day(c.awardedAt),title:'获得活动荣誉',detail:c.eventName||'已认证的荣誉'}));
  hands.forEach(h=>events.push({id:'hand:'+h._id,kind:'honor',date:day(h.occurredAt),title:'精彩手牌认证',detail:handNames[h.category]||'扑克活动记录'}));
  events.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));

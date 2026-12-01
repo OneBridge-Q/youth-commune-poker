@@ -39,7 +39,7 @@ async function awardPlacement(db, actorId, activityId, memberId, place) {
   const signupHash = crypto.createHash('sha256').update(activityId + ':' + memberId).digest('hex');
   const signup = await get(tx, 'activity_signups', 'as_' + signupHash.slice(0, 36));
   if (!signup || signup.activityId !== activityId || signup.memberId !== memberId ||
-      signup.status !== 'applied' || signup.isTest === true ||
+      !['applied', 'attendance_only'].includes(signup.status) || signup.isTest === true ||
       !signup.attendance || signup.attendance.status !== 'checked_in' || signup.attendance.isTest === true) {
    throw Error('CHECK_IN_REQUIRED');
   }

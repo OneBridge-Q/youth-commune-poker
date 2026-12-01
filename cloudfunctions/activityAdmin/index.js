@@ -21,11 +21,12 @@ exports.main=async function(event){
   for(let i=0;i<rows.length;i+=5){
    await Promise.all(rows.slice(i,i+5).map(async item=>{
     const base={activityId:item.id,status:'applied'};
-    const [registered,checkedIn]=await Promise.all([
+    const [registered,registeredCheckedIn,attendanceOnly]=await Promise.all([
      db.collection('activity_signups').where(base).count(),
-     db.collection('activity_signups').where({...base,'attendance.status':'checked_in'}).count()
+     db.collection('activity_signups').where({...base,'attendance.status':'checked_in'}).count(),
+     db.collection('activity_signups').where({...base,status:'attendance_only','attendance.status':'checked_in'}).count()
     ]);
-    item.registered=registered.total;item.checkedIn=checkedIn.total;
+    item.registered=registered.total;item.checkedIn=registeredCheckedIn.total+attendanceOnly.total;item.registeredCheckedIn=registeredCheckedIn.total;
    }));
   }
   return {activities:rows};
@@ -50,7 +51,7 @@ exports.main=async function(event){
    if(event.editVersion!==(original.updatedAt?new Date(original.updatedAt).getTime():0))throw Error('CONCURRENT_UPDATE');
    const sameTime=original.startDate===startDate&&original.startTime===startTime;
    const count=await db.collection('activity_signups').where({activityId:original._id,status:'applied'}).count();
-   const checked=await db.collection('activity_signups').where({activityId:original._id,status:'applied','attendance.status':'checked_in'}).count();
+   const checked=await db.collection('activity_signups').where({activityId:original._id,status:db.command.in(['applied','attendance_only']),'attendance.status':'checked_in'}).count();
    return db.runTransaction(async tx=>{
     const current=(await tx.collection('activities').doc(original._id).get()).data;
     if(!current||current.status!==original.status||Number(current.signupRevision||0)!==Number(original.signupRevision||0)||String(current.updatedAt)!==String(original.updatedAt))throw Error('CONCURRENT_UPDATE');

@@ -50,7 +50,8 @@ exports.main=async function(event){
     const r=await db.collection('activity_signups').doc(signupId(a._id,m._id)).get();
     const s=r.data;
     output.feedbackStatus=feedbackStatus(a,s);
-    output.myStatus=s&&s.status==='applied'?(s.attendance&&s.attendance.status==='checked_in'?'checked_in':'applied'):'none';
+    output.myStatus=s&&['applied','attendance_only'].includes(s.status)&&s.attendance?.status==='checked_in'
+     ?'checked_in':s?.status==='applied'?'applied':'none';
    }
   }
   return output;

@@ -8,7 +8,7 @@ const clone=x=>structuredClone(x),TIME=Date.parse('2026-11-16T12:00:00+08:00');
 let tables,ctx,clock,failAudit,chain,db,cloud,run,register;
 function op(k,v){return {op:k,value:v};}
 function get(o,k){return k.split('.').reduce((v,p)=>v==null?undefined:v[p],o);}
-function matches(row,q){return Object.keys(q).every(k=>{const r=q[k],v=get(row,k);if(!r||!r.op)return v===r;switch(r.op){case'gt':return v>r.value;case'in':return r.value.includes(v);case'neq':return v!==r.value;case'exists':return (v!==undefined)===r.value;default:throw Error(r.op);}});}
+function matches(row,q){if(q.op==='and')return q.value.every(part=>matches(row,part));if(q.op==='or')return q.value.some(part=>matches(row,part));return Object.keys(q).every(k=>{const r=q[k],v=get(row,k);if(!r||!r.op)return v===r;switch(r.op){case'regex':return r.value.test(v);case'gt':return v>r.value;case'in':return r.value.includes(v);case'neq':return v!==r.value;case'exists':return (v!==undefined)===r.value;default:throw Error(r.op);}});}
 function database(source){
  function collection(name){
   function items(){if(!source()[name])throw Error('database collection not exists: '+name);return source()[name];}
@@ -20,7 +20,7 @@ function database(source){
     async set({data}){if(name==='attendance_audit'&&failAudit)throw Error('AUDIT_WRITE_FAILED');const a=items(),i=a.findIndex(x=>x._id===id),row=Object.assign({},clone(data),{_id:id});if(i<0)a.push(row);else a[i]=row;return {stats:{updated:1}};}
    };},
    where(query){let n=100,order=[];return {
-    orderBy(k,d){order=[k,d];return this;},limit(v){n=v;return this;},
+    field(){return this;},orderBy(k,d){order=[k,d];return this;},limit(v){n=v;return this;},
     async count(){return {total:items().filter(x=>matches(x,query)).length};},
     async get(){let a=items().filter(x=>matches(x,query));if(order.length)a=a.slice().sort((a,b)=>String(a[order[0]]).localeCompare(String(b[order[0]]))*(order[1]==='desc'?-1:1));return{data:clone(a.slice(0,n))};},
     async update({data}){const a=items().filter(x=>matches(x,query));a.forEach(x=>updateRow(x,data));return {stats:{updated:a.length}};}
@@ -28,7 +28,7 @@ function database(source){
    async add({data}){const a=items(),id=data._id||'id'+a.length;if(a.some(x=>x._id===id))throw Error('DUPLICATE');a.push(Object.assign({},clone(data),{_id:id}));return {_id:id};}
   };
  }
- return {collection,command:{gt:v=>op('gt',v),in:v=>op('in',v),neq:v=>op('neq',v),exists:v=>op('exists',v),inc:v=>op('inc',v)},serverDate:()=>new Date(clock)};
+ return {collection,RegExp:({regexp,options})=>op('regex',new RegExp(regexp,options)),command:{and:v=>op('and',v),or:v=>op('or',v),gt:v=>op('gt',v),in:v=>op('in',v),neq:v=>op('neq',v),exists:v=>op('exists',v),inc:v=>op('inc',v)},serverDate:()=>new Date(clock)};
 }
 function reset(){
  clock=TIME;ctx={OPENID:'admin-wx',APPID:'wxf108b994bb81e185'};failAudit=false;chain=Promise.resolve();
@@ -82,6 +82,61 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
   const nextToken=tables.store_checkins.find(row=>row.kind==='qr-code'&&row.day===next.day).token;
   assert.equal((await run({...check,token:nextToken})).status,'checked_in');
   assert.equal((await run({action:'storeCheckInStatus'})).count,2);
+ });
+ await test('only superadmins can find members and backfill a started published activity',async()=>{
+  const search={action:'searchMembers',activityId:'event',keyword:'会员'};
+  const backfill={action:'backfill',activityId:'event',memberId:'a',expectedVersion:0,requestId:'request_0000000001'};
+  await assert.rejects(run(search),/FORBIDDEN/);
+  await assert.rejects(run(backfill),/FORBIDDEN/);
+  tables.members[0].role='superadmin';
+  await assert.rejects(run(search),/BACKFILL_NOT_OPEN/);
+  await assert.rejects(run(backfill),/BACKFILL_NOT_OPEN/);
+  clock+=86400000;
+  tables.activities[0].status='cancelled';
+  await assert.rejects(run(backfill),/BACKFILL_NOT_OPEN/);
+  tables.activities[0].status='published';
+  tables.members.push({_id:'test',nickname:'会员测试',isTest:true},{_id:'closed',nickname:'会员停用',status:'disabled'});
+  const found=await run(search);
+  assert.deepEqual(found.members.map(member=>member.id).sort(),['a','b']);
+  assert.equal((await run({...search,keyword:'.*'})).members.length,0);
+  await assert.rejects(run({...backfill,memberId:'test'}),/MEMBER_NOT_ACTIVE/);
+ });
+ await test('a referred member can be backfilled once without consuming signup capacity',async()=>{
+  tables.members[0].role='superadmin';
+  tables.activity_signups=tables.activity_signups.filter(row=>row.memberId!=='b');
+  Object.assign(tables.activities[0],{capacity:1,signupCount:1,feeFen:9900});
+  clock+=86400000;
+  const search={action:'searchMembers',activityId:'event',keyword:'员乙'};
+  const candidates=await run(search);
+  const member=candidates.members[0];
+  assert.equal(member.id,'b');
+  assert.equal(member.registered,false);
+  assert.equal(member.checkedIn,false);
+  const request={action:'backfill',activityId:'event',memberId:'b',expectedVersion:member.attendanceVersion,requestId:'request_0000000001'};
+  failAudit=true;
+  await assert.rejects(run(request),/AUDIT_WRITE_FAILED/);
+  assert.equal(tables.activity_signups.length,1);
+  failAudit=false;
+  const [first,retry]=await Promise.all([run(request),run(request)]);
+  assert.equal(first.status,'checked_in');
+  assert.equal(retry.idempotent,true);
+  assert.equal(tables.activities[0].signupCount,1);
+  assert.equal(tables.attendance_audit.length,1);
+  assert.equal(tables.attendance_audit[0].action,'backfill');
+  const roster=await run({action:'list',activityId:'event'});
+  assert.deepEqual(roster.stats,{registered:1,checkedIn:1,notCheckedIn:1});
+  assert.equal(roster.rows.find(item=>item.id===first.id).attendanceOnly,true);
+  assert.equal((await run(search)).members[0].checkedIn,true);
+  ctx.OPENID='b-wx';
+  const record=await growth();
+  assert.equal(record.summary.checkedInActivities,1);
+  assert.equal(record.timeline.find(item=>item.kind==='attendance').date,'2026-11-16');
+  ctx.OPENID='admin-wx';
+  await run({action:'revoke',activityId:'event',signupId:first.id,expectedVersion:1,requestId:'request_0000000002',reason:'误签撤销'});
+  await assert.rejects(run(request),/ATTENDANCE_CHANGED/);
+  const after=await readParticipation(db,'b');
+  assert.equal(after.participated.length,0);
+  assert.equal(after.applications.length,0);
  });
  await test('missing login rejected',async()=>{ctx.OPENID='';await assert.rejects(run({action:'list',activityId:'event'}),/UNAUTHENTICATED/);});
  await test('wrong app rejected',async()=>{ctx.APPID='wrong';await assert.rejects(run(command()),/APP_ID_MISMATCH/);});

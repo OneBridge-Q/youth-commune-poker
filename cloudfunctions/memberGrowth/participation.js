@@ -3,7 +3,7 @@ function stamp(d){if(!d)return '';const ms=new Date(d).getTime();return Number.i
 async function readParticipation(db,memberId){
  let cursor='',signups=[];
  while(true){
-  const q={memberId:memberId,status:'applied'};if(cursor)q._id=db.command.gt(cursor);
+  const q={memberId:memberId,status:db.command.in(['applied','attendance_only'])};if(cursor)q._id=db.command.gt(cursor);
   const r=await db.collection('activity_signups').where(q).orderBy('_id','asc').limit(100).get();
   signups=signups.concat(r.data);
   if(signups.length>1000)throw Error('PARTICIPATION_LIMIT_REACHED');
@@ -19,10 +19,11 @@ async function readParticipation(db,memberId){
  const seen=new Set();
  signups.forEach(s=>{
   const a=activities[s.activityId];if(!a||a.status!=='published'||seen.has(a._id))return;
-  seen.add(a._id);
   const att=s.attendance||{},checked=att.status==='checked_in'&&!!stamp(att.checkedInAt);
+  if(s.status==='attendance_only'&&!checked)return;
+  seen.add(a._id);
   const row={activityId:a._id,title:a.title,category:a.category,startDate:a.startDate,startTime:a.startTime,location:a.location,
-   registeredAt:stamp(s.createdAt),checkedInAt:checked?stamp(att.checkedInAt):'',
+   registeredAt:stamp(s.createdAt),checkedInAt:checked?stamp(att.checkedInAt):'',backfilled:att.source==='admin_backfill',
    isTest:a.isTest===true||s.isTest===true||att.isTest===true,attendanceStatus:checked?'checked_in':'not_checked_in'};
   (checked?participated:applications).push(row);
  });

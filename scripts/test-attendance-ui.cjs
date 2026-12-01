@@ -62,6 +62,27 @@ let passed=0;async function test(n,f){await f();passed++;console.log('PASS '+n);
   guest.scans[0].success({result:'redcircle:store-check-in:'+token});
   assert.equal(guest.navigations[0],'/pages/register/index?from=check-in&token='+token);
  });
+ await test('superadmin searches and confirms by member ID before submitting a backfill',async()=>{
+  const x=load('admin-attendance',o=>{
+   if(o.data.action==='searchMembers')return Promise.resolve({result:{members:[{id:'member-b',nickname:'同名会员',attendanceVersion:0}]}});
+   if(o.data.action==='backfill')return Promise.resolve({result:{id:'attendance-b',status:'checked_in'}});
+   return Promise.resolve({result:{activity:{id:'e',title:'往期活动'},rows:[],canBackfill:true}});
+  });
+  x.page.onLoad({id:'e'});
+  x.page.onShow();
+  await tick();
+  x.page.onMemberKeyword({detail:{value:'同名'}});
+  await x.page.findMembers();
+  x.page.confirmBackfill({currentTarget:{dataset:{id:'member-b'}}});
+  assert.equal(x.calls.filter(call=>call.data.action==='backfill').length,0);
+  assert(x.modals[0].content.includes('往期活动'));
+  x.modals[0].success({confirm:true});
+  await tick();
+  const request=x.calls.find(call=>call.data.action==='backfill').data;
+  assert.equal(request.memberId,'member-b');
+  assert.equal(request.signupId,undefined);
+  assert.equal(request.expectedVersion,0);
+ });
  await test('WXML tap/submit handlers exist in new pages',async()=>{for(const name of ['admin-attendance','participation','activity-detail','growth','admin-activities','check-in']){const x=load(name,()=>Promise.resolve({result:{}}));const markup=fs.readFileSync(path.join(root,'miniprogram/pages',name,'index.wxml'),'utf8');const names=[...markup.matchAll(/bind(?:tap|input|change)="([a-zA-Z0-9_]+)"/g)].map(m=>m[1]);names.forEach(n=>assert.equal(typeof x.page[n],'function',name+':'+n));}});
  await test('page routes include both new pages',async()=>{const app=JSON.parse(fs.readFileSync(path.join(root,'miniprogram/app.json'),'utf8'));assert(app.pages.includes('pages/admin-attendance/index'));assert(app.pages.includes('pages/participation/index'));});
  console.log('TOTAL '+passed+' UI tests passed (simulated Page, not WeChat compiler).');
