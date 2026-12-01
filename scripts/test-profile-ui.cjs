@@ -40,13 +40,35 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
  await test('stale requests after tab leave cannot overwrite current identity',async()=>{let resolve;const x=pageAt('profile',()=>new Promise(r=>{resolve=r;}));x.page.onShow();x.page.onHide();resolve({result:{registered:true,member:{nickname:'stale'}}});await tick();assert.notEqual(x.page.data.nickname,'stale');});
  await test('activity failure leaves profile usable and reports retry',async()=>{const x=pageAt('profile',o=>o.name==='activityMember'?Promise.reject(Error('offline')):Promise.resolve({result:o.name==='memberHome'?{registered:true,member:{nickname:'苏提'}}:{records:[]}}));x.page.onShow();await tick();assert.equal(x.page.data.registered,true);assert(x.page.data.activitiesError);});
  await test('ranking rejects older unscoped service',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{rows:[{nickname:'stranger',score:99}],me:{}}}));x.page.onShow();await tick();assert(x.page.data.error.includes('重新部署'));assert.equal(x.page.data.rows.length,0);});
- await test('ranking accepts explicit store scope without a personal card',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'store',storeId:'store-001',rows:[{nickname:'同店会员',score:9,rank:1,key:'x'}]}}));x.page.onShow();await tick();assert.equal(x.page.data.rows.length,1);assert.equal(x.page.data.storeId,'store-001');assert.equal(x.page.data.me,undefined);});
+ await test('ranking accepts explicit store scope without a personal card',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'store',storeId:'store-001',nextOffset:null,rows:[{nickname:'同店会员',score:9,rank:1,key:'x'}]}}));x.page.onShow();await tick();assert.equal(x.page.data.rows.length,1);assert.equal(x.page.data.storeId,'store-001');assert.equal(x.page.data.me,undefined);});
  await test('ranking rejects older friends response',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'confirmed_friends',friendCount:1,rows:[{nickname:'old',score:9}]}}));x.page.onShow();await tick();assert(x.page.data.error.includes('重新部署'));assert.equal(x.page.data.rows.length,0);});
  await test('ranking rejects system response in default store page',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'system',storeId:null,rows:[{nickname:'other store',score:99}]}}));x.page.onShow();await tick();assert(x.page.data.error);assert.equal(x.page.data.rows.length,0);});
  await test('ranking rejects absent store identity in response',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'store',rows:[]}}));x.page.onShow();await tick();assert(x.page.data.error.includes('重新部署'));});
- await test('ranking always explicitly requests store, without client storeId',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'store',storeId:'store-001',rows:[]}}));x.page.onShow();await tick();assert.equal(x.calls[0].data.scope,'store');assert.equal(x.calls[0].data.storeId,undefined);});
+ await test('ranking always explicitly requests store, without client storeId',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'store',storeId:'store-001',nextOffset:null,rows:[]}}));x.page.onShow();await tick();assert.equal(x.calls[0].data.scope,'store');assert.equal(x.calls[0].data.storeId,undefined);});
  await test('ranking explains missing membership store instead of fallback',async()=>{const x=pageAt('ranking',()=>Promise.reject(Error('MEMBER_STORE_REQUIRED')));x.page.onShow();await tick();assert(x.page.data.error.includes('所属门店'));assert.equal(x.calls.length,1);assert.equal(x.page.data.rows.length,0);});
- await test('ranking ignores late reply after leaving tab',async()=>{let resolve;const x=pageAt('ranking',()=>new Promise(r=>{resolve=r;}));x.page.onShow();x.page.onHide();resolve({result:{board:'battle',scope:'store',storeId:'store-001',rows:[{nickname:'stale',score:9}]}});await tick();assert.equal(x.page.data.rows.length,0);});
+ await test('ranking ignores late reply after leaving tab',async()=>{let resolve;const x=pageAt('ranking',()=>new Promise(r=>{resolve=r;}));x.page.onShow();x.page.onHide();resolve({result:{board:'battle',scope:'store',storeId:'store-001',nextOffset:null,rows:[{nickname:'stale',score:9}]}});await tick();assert.equal(x.page.data.rows.length,0);});
+ await test('ranking switches boards and appends rows when reaching the bottom',async()=>{
+  const view=pageAt('ranking',({data})=>Promise.resolve({result:{
+   board:data.board,scope:'store',storeId:'store-001',nextOffset:data.offset?null:40,
+   period:data.board==='charisma'?{key:'2026-Q4',label:'2026年第4季度'}:null,
+   rows:[{key:'row-'+data.offset,nickname:data.board+data.offset,rank:data.offset+1,score:3}]
+  }}));
+  view.page.onShow();
+  await tick();
+  view.page.chooseBoard({currentTarget:{dataset:{board:'charisma'}}});
+  await tick();
+  assert.equal(view.page.data.rows[0].nickname,'charisma0');
+  await view.page.onReachBottom();
+  await tick();
+  assert.deepEqual(Array.from(view.page.data.rows,row=>row.nickname),['charisma0','charisma40']);
+  assert.equal(view.calls[2].data.periodKey,'2026-Q4');
+  view.page.onReachBottom();
+  assert.equal(view.calls.length,3);
+  view.page.chooseBoard({currentTarget:{dataset:{board:'battle'}}});
+  await tick();
+  assert.equal(view.page.data.rows[0].nickname,'battle0');
+  assert.equal(view.page.data.rows.length,1);
+ });
  await test('home order: banner, welcome, activities; no score duplication',async()=>{const s=fs.readFileSync(path.join(root,'miniprogram/pages/home/index.wxml'),'utf8');assert(s.indexOf('class="hero"')<s.indexOf('class="welcome-card welcome-row"'));assert(s.indexOf('class="welcome-card welcome-row"')<s.indexOf('FIND YOUR CIRCLE'));assert(!/skillPoints|rewardPoints|value-rule/.test(s));assert.equal((s.match(/欢迎回来/g)||[]).length,1);});
  await test('personal card contains both values and preserves admin links',async()=>{const s=fs.readFileSync(path.join(root,'miniprogram/pages/profile/index.wxml'),'utf8');assert(s.indexOf('我的战力值')<s.indexOf('shortcut-grid'));assert(s.indexOf('我的魅力值')<s.indexOf('shortcut-grid'));for(const n of ['openRecapAdmin','openActivityAdmin','openAdmin','openChampionAdmin'])assert(s.includes(n));assert(!s.includes('value-rule'));});
  await test('recap photos precede copy and the member preview stays inside the admin workbench',async()=>{

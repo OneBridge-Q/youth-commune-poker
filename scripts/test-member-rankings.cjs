@@ -23,12 +23,14 @@ class Query{
 }
 class Aggregate{
  constructor(name){this.name=name;this.steps=[];}
- match(x){this.steps.push(['match',x]);return this;}project(x){this.steps.push(['project',x]);return this;}group(x){this.steps.push(['group',x]);return this;}lookup(x){this.steps.push(['lookup',x]);return this;}unwind(x){this.steps.push(['unwind',x]);return this;}sort(x){this.steps.push(['sort',x]);return this;}limit(x){this.steps.push(['limit',x]);return this;}
+ match(x){this.steps.push(['match',x]);return this;}project(x){this.steps.push(['project',x]);return this;}group(x){this.steps.push(['group',x]);return this;}lookup(x){this.steps.push(['lookup',x]);return this;}unwind(x){this.steps.push(['unwind',x]);return this;}sort(x){this.steps.push(['sort',x]);return this;}limit(x){this.steps.push(['limit',x]);return this;}skip(x){this.steps.push(['skip',x]);return this;}count(x){this.steps.push(['count',x]);return this;}
  async end(){
   check(this.name);let rows=clone(collections[this.name]);
   for(const [stage,arg]of this.steps){
    if(stage==='match')rows=rows.filter(x=>matches(x,arg));
    else if(stage==='limit')rows=rows.slice(0,arg);
+   else if(stage==='skip')rows=rows.slice(arg);
+   else if(stage==='count')rows=rows.length?[{[arg]:rows.length}]:[];
    else if(stage==='sort')rows.sort((a,b)=>{for(const k of Object.keys(arg)){if(a[k]!==b[k])return(a[k]>b[k]?1:-1)*arg[k];}return 0;});
    else if(stage==='project')rows=rows.map(x=>{const out={};for(const k in arg)out[k]=arg[k]===1?x[k]:get(x,arg[k].slice(1));return out;});
    else if(stage==='group'){const g=new Map();for(const x of rows){const id=get(x,arg._id.slice(1));if(!g.has(id))g.set(id,{_id:id,score:0});const n=get(x,arg.score.sum.slice(1));if(typeof n==='number')g.get(id).score+=n;}rows=Array.from(g.values());}
@@ -90,8 +92,36 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
  await test('private identifiers and balances excluded from ranking rows',async()=>{for(const scope of ['store','system']){const r=await run({scope});r.rows.forEach(x=>assert.deepEqual(Object.keys(x).sort(),['key','nickname','rank','score']));assert.equal(r.me,undefined);assert(!JSON.stringify(r).includes('openid'));assert(!JSON.stringify(r).includes('rewardPoints'));}});
  await test('missing ledger explicitly reported',async()=>{delete collections.charisma_ledger;await assert.rejects(run({board:'charisma'}),/CHARISMA_LEDGER_NOT_READY/);});
  await test('data read error does not produce a global fallback',async()=>{denied='members';await assert.rejects(run({}),/permission denied/);});
- await test('store filter occurs before top-100 limit',async()=>{for(let i=0;i<120;i++)collections.members.push({_id:'other-'+i,nickname:'其他店'+i,skillPoints:10000+i,storeId:'store-002'});assert.equal((await run({})).rows.length,3);assert.equal((await run({scope:'system'})).rows.length,100);});
- await test('quarter top-100 also applies after store selection',async()=>{for(let i=0;i<110;i++){const id='other-'+i;collections.members.push({_id:id,nickname:id,storeId:'store-002'});collections.charisma_ledger.push(entry('other-'+i,id,1000+i));}collections.charisma_ledger.push(entry('own','a',1));assert.deepEqual((await run({board:'charisma'})).rows.map(x=>x.score),[1]);});
+ await test('store filter occurs before pagination',async()=>{for(let i=0;i<120;i++)collections.members.push({_id:'other-'+i,nickname:'其他店'+i,skillPoints:10000+i,storeId:'store-002'});assert.equal((await run({})).rows.length,3);assert.equal((await run({scope:'system'})).nextOffset,40);});
+ await test('quarter pagination also applies after store selection',async()=>{for(let i=0;i<110;i++){const id='other-'+i;collections.members.push({_id:id,nickname:id,storeId:'store-002'});collections.charisma_ledger.push(entry('other-'+i,id,1000+i));}collections.charisma_ledger.push(entry('own','a',1));assert.deepEqual((await run({board:'charisma'})).rows.map(x=>x.score),[1]);});
+ await test('both boards page beyond 100 and preserve ties across page boundaries',async()=>{
+  for(let i=0;i<110;i++){
+   const id='own-'+String(i).padStart(3,'0');
+   const score=i<10?200:i<100?180:170-i;
+   collections.members.push({_id:id,nickname:id,storeId:'store-001',skillPoints:score});
+   collections.charisma_ledger.push(entry(id,id,score));
+  }
+  for(const board of ['battle','charisma']){
+   let offset=0,periodKey,rows=[];
+   do{
+    const page=await run({board,offset,periodKey});
+    rows.push(...page.rows);
+    offset=page.nextOffset;
+    periodKey=page.period?.key;
+   }while(offset!==null);
+   assert.equal(rows.length,board==='battle'?113:110);
+   assert.equal(rows[40].rank,11);
+   assert.equal(rows[80].rank,11);
+   assert.equal(new Set(rows.map(row=>row.key)).size,rows.length);
+   assert.equal(rows[100].rank,101);
+   if(board==='battle')assert.deepEqual(rows.slice(100,103).map(row=>row.rank),[101,101,103]);
+  }
+ });
+ await test('aborts a quarterly continuation at a quarter boundary',async()=>{
+  clock=Date.parse('2027-01-01T00:00:00+08:00');
+  await assert.rejects(run({board:'charisma',offset:40,periodKey:'2026-Q4'}),/RANKING_PERIOD_CHANGED/);
+  await assert.rejects(run({offset:-1}),/INVALID_RANKING_OFFSET/);
+ });
  await test('global ties include all branches',async()=>{collections.members[3].skillPoints=120;collections.members[4].skillPoints=0;assert.deepEqual((await run({scope:'system'})).rows.map(x=>x.rank),[1,1,1,4]);});
  await test('natural-quarter and cross-year boundaries use UTC+8',async()=>{assert.equal(quarterAt('2026-12-31T15:59:59.999Z').key,'2026-Q4');assert.equal(quarterAt('2026-12-31T16:00:00Z').key,'2027-Q1');assert.equal(quarterAt('2026-03-31T16:00:00Z').key,'2026-Q2');assert.equal(quarterAt('2026-06-30T16:00:00Z').key,'2026-Q3');assert.equal(quarterAt('2026-09-30T16:00:00Z').key,'2026-Q4');});
  console.log('TOTAL '+passed+' passed. Mock data only; no live writes.');

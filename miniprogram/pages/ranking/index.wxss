@@ -7,3 +7,9 @@ page{background:#FAF8F6;color:#282320}.ranking-head{padding:42rpx 30rpx 26rpx}.b
 
 .state-button::after{border:0}
 .state-button.button-hover{transform:translateY(3rpx);opacity:.84}
+.board-tabs{display:flex;gap:10rpx;margin:0 24rpx;padding:8rpx;background:#F2E8E8;border-radius:24rpx}
+.board-tab{flex:1;margin:0;background:#fff;color:#76535D;border:2rpx solid #E8DADB;border-bottom-width:6rpx;border-radius:18rpx;font-size:29rpx;font-weight:700;line-height:66rpx}
+.board-tab::after{border:0}
+.board-tab.active{background:#AC3048;color:#fff;border-color:#832138}
+.board-tab.button-hover{transform:translateY(3rpx);opacity:.84}
+.board-footnote{text-align:center}

@@ -40,14 +40,14 @@ function ledgerFilter(command, period) {
 function positive(value) {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
 }
-function publicRows(rows, memberId) {
+function publicRows(rows, memberId, offset = 0, firstRank = offset + 1) {
   let lastScore, rank = 0;
   return rows.map((row, index) => {
     const score = positive(row.score);
     if (!score) throw new Error('INVALID_RANKING_SCORE');
-    if (score !== lastScore) rank = index + 1;
+    if (score !== lastScore) rank = index === 0 ? firstRank : offset + index + 1;
     lastScore = score;
-    return { key: 'row-' + index, rank, score,
+    return { key: 'row-' + (offset + index), rank, score,
       nickname: typeof row.nickname === 'string' && row.nickname.trim() ? Array.from(row.nickname).slice(0,32).join('') : '会员',
       isMe: row._id === memberId };
   });

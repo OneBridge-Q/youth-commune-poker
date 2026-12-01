@@ -1,26 +1,61 @@
 Page({
- data:{loading:true,error:'',needsRegister:false,rows:[],scope:'store',storeId:''},
- onShow:function(){this.load();},
- onHide:function(){this._seq=(this._seq||0)+1;},
- onUnload:function(){this._seq=(this._seq||0)+1;},
- load:function(){
-  var page=this,seq=(page._seq||0)+1;page._seq=seq;
-  page.setData({loading:true,error:'',needsRegister:false,rows:[],storeId:''});
-  wx.cloud.callFunction({name:'memberRankings',data:{board:'battle',scope:'store'}}).then(function(r){
-   if(seq!==page._seq)return;
-   var data=r.result||{};
-   if(data.scope!=='store'||typeof data.storeId!=='string'||!data.storeId.trim())throw Error('STORE_RANKINGS_UPDATE_REQUIRED');
-   if(data.board!=='battle'||!Array.isArray(data.rows))throw Error('INVALID_RANKING_RESPONSE');
-   page.setData({loading:false,rows:data.rows,scope:'store',storeId:data.storeId});
-  }).catch(function(e){
-   if(seq!==page._seq)return;
-   var text=String(e.errMsg||e.message||''),need=text.indexOf('REGISTER_REQUIRED')>=0;
-   var message=need?'注册成为会员后即可查看本店天梯榜。':
-    text.indexOf('STORE_RANKINGS_UPDATE_REQUIRED')>=0?'本店榜服务需要更新，请重新部署 memberRankings。':
-    text.indexOf('MEMBER_STORE_REQUIRED')>=0?'尚未设置所属门店，请联系管理员；不会自动切换到全系统榜。':
-    text.indexOf('FUNCTION_NOT_FOUND')>=0?'本店榜服务尚未部署，请联系管理员。':'本店榜加载失败，请稍后重试。';
-   page.setData({loading:false,error:message,needsRegister:need});
-  });
+ data:{board:'battle',loading:true,error:'',needsRegister:false,rows:[],scope:'store',storeId:'',
+  period:null,nextOffset:null,loadingMore:false,moreError:''},
+ onShow(){this.load();},
+ onHide(){this._seq=(this._seq||0)+1;},
+ onUnload(){this._seq=(this._seq||0)+1;},
+ onReachBottom(){this.loadMore();},
+ chooseBoard(event){
+  const board=event.currentTarget.dataset.board;
+  if(board===this.data.board||!['battle','charisma'].includes(board))return;
+  this.setData({board});
+  this.load();
+  if(wx.pageScrollTo)wx.pageScrollTo({scrollTop:0,duration:0});
  },
- register:function(){wx.navigateTo({url:'/pages/register/index'});}
+ load(){
+  const seq=(this._seq||0)+1;
+  this._seq=seq;
+  this.setData({loading:true,error:'',needsRegister:false,rows:[],storeId:'',period:null,
+   nextOffset:null,loadingMore:false,moreError:''});
+  return this.fetchPage(0,seq);
+ },
+ loadMore(){
+  const {loading,loadingMore,nextOffset}=this.data;
+  if(loading||loadingMore||nextOffset===null)return;
+  this.setData({loadingMore:true,moreError:''});
+  return this.fetchPage(nextOffset,this._seq);
+ },
+ async fetchPage(offset,seq){
+  const {board,period,storeId}=this.data;
+  const request={board,scope:'store',offset};
+  if(offset&&period)request.periodKey=period.key;
+  try{
+   const {result}=await wx.cloud.callFunction({name:'memberRankings',data:request});
+   if(seq!==this._seq)return;
+   const data=result||{};
+   if(data.scope!=='store'||typeof data.storeId!=='string'||!data.storeId.trim()||data.nextOffset===undefined){
+    throw Error('STORE_RANKINGS_UPDATE_REQUIRED');
+   }
+   if(offset&&data.storeId!==storeId)return this.load();
+   if(data.board!==board||!Array.isArray(data.rows)||
+      (data.nextOffset!==null&&(!Number.isSafeInteger(data.nextOffset)||data.nextOffset<=offset))){
+    throw Error('INVALID_RANKING_RESPONSE');
+   }
+   if(board==='charisma'&&(!data.period||typeof data.period.key!=='string'))throw Error('INVALID_RANKING_RESPONSE');
+   this.setData({loading:false,loadingMore:false,rows:offset?this.data.rows.concat(data.rows):data.rows,
+    storeId:data.storeId,period:data.period||null,nextOffset:data.nextOffset});
+  }catch(error){
+   if(seq!==this._seq)return;
+   const text=[error.errMsg,error.message].filter(Boolean).join(' ');
+   if(offset&&text.includes('RANKING_PERIOD_CHANGED'))return this.load();
+   const needsRegister=text.includes('REGISTER_REQUIRED');
+   const message=needsRegister?'注册成为会员后即可查看本店天梯榜。':
+    text.includes('STORE_RANKINGS_UPDATE_REQUIRED')?'本店榜服务需要更新，请重新部署 memberRankings。':
+    text.includes('MEMBER_STORE_REQUIRED')?'尚未设置所属门店，请联系管理员。':
+    text.includes('CHARISMA_LEDGER_NOT_READY')?'季度魅力榜的积分流水尚未配置，请联系管理员。':
+    text.includes('FUNCTION_NOT_FOUND')?'本店榜服务尚未部署，请联系管理员。':'本店榜加载失败，请稍后重试。';
+   this.setData(offset?{loadingMore:false,moreError:message}:{loading:false,error:message,needsRegister});
+  }
+ },
+ register(){wx.navigateTo({url:'/pages/register/index'});}
 });

@@ -3,7 +3,7 @@
 ## 排名范围（取代之前误设的好友榜）
 - 天梯默认显示当前登录会员**所属门店**的会员榜，含本人；不是好友榜，也不是同一品牌所有分店的总榜。
 - 服务端从可信微信身份查到 members，再使用其 storeId 筛选。客户端传入 storeId、brandId、memberId、friendIds 都不能改变本店查询范围。
-- 本店战力与魅力榜在排序、并列名次和前100截取前完成门店筛选。其他分店的高分不影响本店名次。
+- 本店战力与魅力榜在排序、并列名次和分页前完成门店筛选。其他分店的高分不影响本店名次。
 - 会员未配置有效 storeId 时返回 MEMBER_STORE_REQUIRED；不会回退成全系统榜或静默显示零成绩。
 - 不再读取 member_friendships，删除闲置 friends.js 模块。已有好友集合可保留，本次不删数据库。
 - 个人分值仍放「我的」顶部，不恢复天梯个人成绩卡；本人符合条件时作为本店榜的普通一行参与排名。
@@ -13,7 +13,7 @@
 - 魅力值榜读取 charisma_ledger 中北京时间本自然季度的有效贡献获得与纠错值；不按 rewardPoints 余额排序。
 - 兑换不降低季度榜分；换季不清空可兑换余额，不删除历史流水。
 - 只允许既有 community_contribution、knowledge_sharing、activity_organization、volunteering 来源。已入账且明确非测试；牌局输赢、筹码/战力转换、兑换和退款不计季度榜分。
-- 测试、停用、隐藏排名、无有效正分的会员不展示；每榜最多100位，同分并列（1、1、3）。
+- 测试、停用、隐藏排名、无有效正分的会员不展示；每页 40 位，滑到底部加载下一页，同分并列（1、1、3），跨页同分沿用相同名次。
 
 ## 查询接口
 现有云函数 memberRankings 增加 scope：
@@ -28,6 +28,8 @@ wx.cloud.callFunction({
   name: 'memberRankings', data: { board: 'charisma', scope: 'system' }
 });
 ```
+
+续页传上次返回的 nextOffset；魅力榜续页还需传 period.key 作为 periodKey。nextOffset 为 null 时表示已到末尾。
 
 board 支持 battle / charisma；scope 省略时为 store，只接受 store / system。未知、brand、all、confirmed_friends 等范围全部拒绝。
 
@@ -48,8 +50,8 @@ board 支持 battle / charisma；scope 省略时为 store，只接受 store / sy
 5. 上传并设为体验版后让会员验证。原有会员ID、数据、余额、首页和个人中心布局不变。
 
 ## 验证与限制
-node scripts/test-member-rankings.cjs：36项本地云数据库模拟测试，覆盖同品牌跨门店隔离、本人参与、门店缺失、全系统显式查询、伪造参数、季度切换、并列排名与隐私输出。
-node scripts/test-profile-ui.cjs --ranking-only：9项本地页面/结构模拟测试，覆盖接口范围校验、旧接口拒绝、错误提示、异步过期响应和无个人成绩卡。
+node scripts/test-member-rankings.cjs：38项本地云数据库模拟测试，覆盖同品牌跨门店隔离、本人参与、门店缺失、全系统显式查询、伪造参数、季度切换、并列排名与隐私输出。
+node scripts/test-profile-ui.cjs --ranking-only：10项本地页面/结构模拟测试，覆盖接口范围校验、旧接口拒绝、错误提示、异步过期响应和无个人成绩卡。
 
-本次运行以上45项，不以此代替真实云环境聚合、索引和微信真机验收。scripts/test-profile-ui.cjs 不带参数仍可执行首页和个人中心回归测试。
+本次运行以上48项，不以此代替真实云环境聚合、索引和微信真机验收。scripts/test-profile-ui.cjs 不带参数仍可执行首页和个人中心回归测试。
 规模扩大后需评估聚合索引/性能及分页；正式赛季结算仍需冻结快照，而非依赖即时榜。不得为填充排名编造正式分值。
