@@ -137,7 +137,7 @@ function createService(cloud,clock){
     if(!Number.isFinite(start(a))||now()<start(a)-7200000)throw Error('CHECKIN_NOT_OPEN');
     if(checked)return {id:s._id,status:'checked_in',version:version(s),unchanged:true};
    }else if(!checked){return {id:s._id,status:'not_checked_in',version:version(s),unchanged:true};}
-   if(event.action==='revoke'&&[a.firstPlacement,a.secondPlacement].some(p=>p&&p.memberId===s.memberId)){
+   if(event.action==='revoke'&&[a.firstPlacement,a.secondPlacement,a.coChampionPlacement].some(p=>p&&p.memberId===s.memberId)){
     throw Error('REVOKE_PLACEMENTS_FIRST');
    }
    const v=version(s)+1,at=new Date(now()),isTest=a.isTest===true||s.isTest===true||old.isTest===true;

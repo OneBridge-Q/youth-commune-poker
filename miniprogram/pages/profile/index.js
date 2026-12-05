@@ -1,4 +1,4 @@
-const {loadStoreCode}=require('../../utils/store-check-in');
+const {loadStoreCode,storeCodeError}=require('../../utils/store-check-in');
 const SIGNED_OUT='redcircle:signed-out';
 function displayScore(value){return typeof value==='number'&&isFinite(value)?String(value):'0';}
 Page({
@@ -51,7 +51,10 @@ Page({
    clearTimeout(this._codeTimer);
    const expires=Date.parse(day+'T00:00:00+08:00')+86400000;
    this._codeTimer=setTimeout(()=>this.loadAdminCode(),Math.max(1000,expires-Date.now()+1000));
-  }catch(e){if(seq===this._seq)this.setData({adminCodeError:true});}
+  }catch(e){if(seq===this._seq)this.setData({adminCodeError:storeCodeError(e)});}
+ },
+ onAdminCodeImageError(){
+  if(this.data.adminCode)this.setData({adminCode:'',adminCodeError:storeCodeError(Error('STORE_QR_IMAGE_LOAD_FAILED'))});
  },
  loadStoreCheckInCount:function(seq){
   wx.cloud.callFunction({name:'activityAttendance',data:{action:'storeCheckInStatus'}}).then(r=>{

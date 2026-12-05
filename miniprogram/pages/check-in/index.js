@@ -1,4 +1,4 @@
-const {readToken,loadStoreCode,scanStoreCode}=require('../../utils/store-check-in');
+const {readToken,loadStoreCode,scanStoreCode,storeCodeError}=require('../../utils/store-check-in');
 
 Page({
  data:{manage:false,registered:null,loading:true,busy:false,error:'',day:'',codePath:'',done:''},
@@ -10,8 +10,16 @@ Page({
   if(this.data.manage)this.loadCode();
   else if(!this._scanning)this.loadStatus();
  },
- onHide(){if(this.data.manage)this.setData({codePath:'',day:''});},
- onUnload(){clearTimeout(this.expiryTimer);},
+ onHide(){if(this.data.manage)this.clearCode();},
+ onUnload(){clearTimeout(this.expiryTimer);this._codeRequest=null;},
+ clearCode(){
+  clearTimeout(this.expiryTimer);
+  this._codeRequest=null;
+  this.setData({codePath:'',day:'',busy:false});
+ },
+ onCodeImageError(){
+  if(this.data.codePath)this.setData({codePath:'',error:storeCodeError(Error('STORE_QR_IMAGE_LOAD_FAILED'))});
+ },
  async loadStatus(){
   if(this.data.busy)return;
   this.setData({loading:true,error:'',registered:null});
@@ -54,14 +62,17 @@ Page({
  },
  async loadCode(){
   if(this.data.busy)return;
+  const request={};
+  this._codeRequest=request;
   this.setData({busy:true,loading:true,error:'',codePath:''});
   try{
    const {day,filePath}=await loadStoreCode();
+   if(this._codeRequest!==request)return;
    this.setData({day,codePath:filePath});
    const nextDay=Date.parse(day+'T00:00:00+08:00')+86400000;
    clearTimeout(this.expiryTimer);
    this.expiryTimer=setTimeout(()=>this.loadCode(),Math.max(1000,nextDay-Date.now()+1000));
-  }catch(e){this.setData({error:'签到码生成失败，请确认管理员权限和签到云函数部署。'});}
-  finally{this.setData({busy:false,loading:false});}
+  }catch(e){if(this._codeRequest===request)this.setData({error:storeCodeError(e)});}
+  finally{if(this._codeRequest===request)this.setData({busy:false,loading:false});}
  }
 });

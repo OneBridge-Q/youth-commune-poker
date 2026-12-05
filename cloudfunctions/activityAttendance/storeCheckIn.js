@@ -1,6 +1,5 @@
 'use strict';
 const crypto=require('crypto');
-const QRCode=require('qrcode');
 const {countVisitDays,dayAt}=require('./visitDays');
 const CODE_KIND='qr-code';
 
@@ -26,19 +25,32 @@ async function handleStoreCheckIn(db,actor,event,now){
  if(!active(actor))throw Error('MEMBER_NOT_ACTIVE');
 
  if(event.action==='storeCheckInCode'){
+  let QRCode;
+  try{QRCode=require('qrcode');}
+  catch(error){
+   console.error('[storeCheckInCode] QR dependency failed', {code:error.code});
+   throw Error('STORE_QR_DEPENDENCY_UNAVAILABLE');
+  }
   const day=dayAt(now());
   const code=await db.runTransaction(async tx=>{
    const member=(await tx.collection('members').doc(actor._id).get()).data;
    if(!active(member)||!['admin','superadmin'].includes(member.role)||!member.storeId)throw Error('FORBIDDEN');
    const id=key(CODE_KIND,member.storeId,day),existing=await record(tx,id);
-   if(existing)return existing;
+   if(existing&&/^[a-f0-9]{32}$/.test(existing.token)&&existing.kind===CODE_KIND&&
+    existing.storeId===member.storeId&&existing.day===day)return existing;
    const data={kind:CODE_KIND,storeId:member.storeId,day,token:crypto.randomBytes(16).toString('hex')};
    await tx.collection('store_checkins').doc(id).set({data});
    return data;
   });
-  const image=await QRCode.toBuffer('redcircle:store-check-in:'+code.token,{
-   type:'png',width:430,margin:4,errorCorrectionLevel:'M'
-  });
+  let image;
+  try{
+   image=await QRCode.toBuffer('redcircle:store-check-in:'+code.token,{
+    type:'png',width:430,margin:4,errorCorrectionLevel:'M'
+   });
+  }catch(error){
+   console.error('[storeCheckInCode] PNG rendering failed', {code:error.code});
+   throw Error('STORE_QR_RENDER_FAILED');
+  }
   return {day,format:'png',image:image.toString('base64')};
  }
 
