@@ -1,12 +1,22 @@
 'use strict';
+const {createHash}=require('crypto');
 const {findMember,APP_ID}=require('./memberLookup');
 const cloud=require('wx-server-sdk');
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});
 const db=cloud.database({throwOnNotFound:false});
 const CATEGORIES=new Set(['主题社交','社交交流','德州活动','知识分享','户外运动','创业共创','其他']);
 const PRODUCT_CATEGORY={"poker":"德州活动","outdoor":"户外运动","hardware":"知识分享","psychology":"知识分享","pitch":"创业共创","mvp":"创业共创"};
+const DAY=86400000;
+const CHINA_OFFSET=28800000;
+function activityTime(date,time){
+ if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||typeof time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('INVALID_DATE');
+ const start=new Date(date+'T'+time+':00+08:00');
+ if(!Number.isFinite(start.getTime())||chinaDate(start.getTime())!==date)throw Error('INVALID_DATE');
+ return start;
+}
+function chinaDate(ms){return new Date(ms+CHINA_OFFSET).toISOString().slice(0,10);}
 const plain=(s,max)=>typeof s==='string'&&s.trim().length>0&&s.trim().length<=max;
-function summary(r){return {id:r._id,title:r.title,productId:r.productId||'',category:r.category==='社交交流'?'主题社交':r.category,description:r.description||'',location:r.location,startDate:r.startDate,startTime:r.startTime,status:r.status,feedbackOpen:!!r.feedbackOpenedAt,posterFileID:r.posterFileID||'',storeId:r.storeId,isTest:r.isTest===true,feeFen:r.feeFen||0,feeLabel:r.feeFen>0?'¥'+(r.feeFen/100).toFixed(2):'免费',capacity:r.capacity||0,createdAt:r.createdAt,updatedAt:r.updatedAt,editVersion:r.updatedAt?new Date(r.updatedAt).getTime():0};}
+function summary(r){return {id:r._id,title:r.title,productId:r.productId||'',category:r.category==='社交交流'?'主题社交':r.category,description:r.description||'',location:r.location,startDate:r.startDate,startTime:r.startTime,status:r.status,historical:r.historical===true,feedbackOpen:!!r.feedbackOpenedAt,posterFileID:r.posterFileID||'',storeId:r.storeId,isTest:r.isTest===true,feeFen:r.feeFen||0,feeLabel:r.feeFen>0?'¥'+(r.feeFen/100).toFixed(2):'免费',capacity:r.capacity||0,createdAt:r.createdAt,updatedAt:r.updatedAt,editVersion:r.updatedAt?new Date(r.updatedAt).getTime():0};}
 async function getEvent(id){if(!plain(id,128))throw Error('INVALID_ID');const r=await db.collection('activities').where({_id:id}).limit(1).get();if(!r.data.length)throw Error('EVENT_NOT_FOUND');return r.data[0];}
 exports.main=async function(event){
  event=event||{};
@@ -16,7 +26,7 @@ exports.main=async function(event){
  if(!actor||!['admin','superadmin'].includes(actor.role)||!actor.storeId||(actor.status&&actor.status!=='active'))throw Error('FORBIDDEN');
  const action=event.action;
  if(action==='list'){
-  const a=await db.collection('activities').where(actor.role==='superadmin'?{}:{storeId:actor.storeId}).limit(100).get();
+  const a=await db.collection('activities').where(actor.role==='superadmin'?{}:{storeId:actor.storeId}).orderBy('createdAt','desc').limit(100).get();
   const rows=a.data.map(summary).sort((a,b)=>(b.startDate+b.startTime).localeCompare(a.startDate+a.startTime));
   for(let i=0;i<rows.length;i+=5){
    await Promise.all(rows.slice(i,i+5).map(async item=>{
@@ -41,9 +51,7 @@ exports.main=async function(event){
   if(typeof productId!=='string'||(productId&&(!Object.prototype.hasOwnProperty.call(PRODUCT_CATEGORY,productId)||PRODUCT_CATEGORY[productId]!==category)))throw Error('INVALID_PRODUCT');
   if(typeof posterFileID!=='string'||(posterFileID&&!/^cloud:\/\/[a-zA-Z0-9._-]+\/activity-posters\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(posterFileID)))throw Error('INVALID_POSTER');
   if(!plain(title,60)||!CATEGORIES.has(category)||typeof description!=='string'||description.length>500||!plain(location,120)||typeof isTest!=='boolean')throw Error('INVALID_INPUT');
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime||''))throw Error('INVALID_DATE');
-  const startsAt=new Date(startDate+'T'+startTime+':00+08:00');
-  if(Number.isNaN(startsAt.getTime())||(action==='create'&&startsAt.getTime()<Date.now()+600000)||new Date(startsAt.getTime()+28800000).toISOString().slice(0,10)!==startDate)throw Error('INVALID_DATE');
+  const startsAt=activityTime(startDate,startTime);
   const fields={title:title.trim(),category:category==='社交交流'?'主题社交':category,description:description.trim(),location:location.trim(),startDate,startTime,startsAt,posterFileID,productId,feeFen,capacity};
   if(action==='edit'){
    const original=await getEvent(event.id);
@@ -65,8 +73,36 @@ exports.main=async function(event){
     return {id:current._id,status:current.status};
    });
   }
-  const r=await db.collection('activities').add({data:Object.assign({},fields,{isTest,signupCount:0,status:'draft',storeId:actor.storeId,createdBy:actor._id,createdAt:db.serverDate(),updatedAt:db.serverDate()})});
-  return {id:r._id,status:'draft'};
+  const base={...fields,isTest,signupCount:0,storeId:actor.storeId,createdBy:actor._id,createdAt:db.serverDate(),updatedAt:db.serverDate()};
+  const repeatUntil=event.repeatUntil;
+  if(repeatUntil){
+   const days=(activityTime(repeatUntil,startTime)-startsAt)/DAY+1;
+   if(days<1||days>30)throw Error('INVALID_REPEAT_RANGE');
+   if(!/^[a-z0-9_-]{16,80}$/.test(event.requestId||''))throw Error('INVALID_REQUEST_ID');
+   const batchId='daily_'+createHash('sha256').update(JSON.stringify([actor._id,event.requestId])).digest('hex').slice(0,32);
+   const signature=createHash('sha256').update(JSON.stringify([fields,isTest,repeatUntil])).digest('hex');
+   return db.runTransaction(async tx=>{
+    const events=tx.collection('activities');
+    const firstId=batchId+'_0';
+    const existing=(await events.doc(firstId).get()).data;
+    if(existing){
+     if(existing.batchSignature!==signature)throw Error('CONCURRENT_UPDATE');
+     return {id:firstId,status:'published',count:days};
+    }
+    if(startsAt.getTime()<=Date.now())throw Error('REPEAT_START_PAST');
+    for(let day=0;day<days;day++){
+     const ms=startsAt.getTime()+day*DAY;
+     const data={...base,startDate:chinaDate(ms),startsAt:new Date(ms),status:'published'};
+     if(day===0)data.batchSignature=signature;
+     await events.doc(batchId+'_'+day).set({data});
+    }
+    return {id:firstId,status:'published',count:days};
+   });
+  }
+  const historical=startsAt.getTime()<=Date.now();
+  const status=historical?'published':'draft';
+  const r=await db.collection('activities').add({data:{...base,status,historical}});
+  return {id:r._id,status,historical};
  }
  if(action==='openFeedback'){
   const item=await getEvent(event.id);
