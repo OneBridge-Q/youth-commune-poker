@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
 function load(name,respond){
  let page,calls=[],modals=[],navigations=[],scans=[],toasts=[];
  const filename=path.join(root,'miniprogram/pages',name,'index.js');
- const wx={cloud:{callFunction:r=>{calls.push(r);return respond(r);},getTempFileURL:()=>Promise.resolve({fileList:[]})},showToast:o=>toasts.push(o.title),showModal:o=>{modals.push(o);},navigateTo:o=>navigations.push(o.url),switchTab(){},getStorageSync(){},scanCode:o=>scans.push(o)};
+ const wx={env:{USER_DATA_PATH:'/mock'},cloud:{callFunction:r=>{calls.push(r);return respond(r);},getTempFileURL:()=>Promise.resolve({fileList:[]})},showToast:o=>toasts.push(o.title),showModal:o=>{modals.push(o);},navigateTo:o=>navigations.push(o.url),switchTab(){},getStorageSync(){},scanCode:o=>scans.push(o)};
  const context=vm.createContext({Page:p=>page=p,wx,console,Date,Math,Object,Array,String,Number,Error,Promise});
  const requireFromPage=createRequire(filename);
  context.require=specifier=>{
@@ -22,6 +22,24 @@ const tick=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));}
 const event={currentTarget:{dataset:{id:'s1'}}};
 let passed=0;async function test(n,f){await f();passed++;console.log('PASS '+n);}
 (async()=>{
+ await test('store QR distinguishes missing cloud dependencies, outdated responses, and image errors',async()=>{
+  for(const [respond,hint] of [
+   [()=>Promise.reject(Error('STORE_QR_DEPENDENCY_UNAVAILABLE')),/云端安装依赖/],
+   [()=>Promise.resolve({result:{image:'legacy'}}),/已部署支持门店二维码/],
+   [()=>Promise.resolve({result:{day:'2026-12-05',image:'test',format:'png'}}),/当前设备打开/]
+  ]){
+   const {page}=load('check-in',respond);
+   page.onLoad({manage:'1'});
+   await page.loadCode();
+   assert.match(page.data.error,hint);
+   assert.equal(page.data.loading,false);
+  }
+  const {page}=load('check-in',()=>Promise.resolve({}));
+  page.setData({codePath:'test.png'});
+  page.onCodeImageError();
+  assert.equal(page.data.codePath,'');
+  assert.match(page.data.error,/当前设备打开/);
+ });
  await test('roster response populates separate counts',async()=>{const x=load('admin-attendance',()=>Promise.resolve({result:{activity:{id:'e',title:'活动'},stats:{registered:2,checkedIn:1,notCheckedIn:1},rows:[{id:'s1',nickname:'会员',attendanceVersion:1}],canCheckIn:true,nextOffset:null}}));x.page.onLoad({id:'e'});x.page.onShow();await tick();assert.equal(x.page.data.stats.checkedIn,1);assert.equal(x.page.data.rows.length,1);});
  await test('stale roster response after tab leave ignored',async()=>{let resolve;const x=load('admin-attendance',()=>new Promise(r=>{resolve=r;}));x.page.onLoad({id:'e'});x.page.onShow();x.page.onHide();resolve({result:{activity:{id:'e'},rows:[{id:'stale'}]}});await tick();assert.equal(x.page.data.rows.length,0);});
  await test('short revoke reason never calls backend',async()=>{const x=load('admin-attendance',()=>Promise.resolve({result:{}}));x.page.data.revokeTarget={id:'s1'};x.page.data.reason='';x.page.revoke();assert.equal(x.calls.length,0);assert(x.page.data.error.includes('原因'));});
