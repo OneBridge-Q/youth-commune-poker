@@ -34,8 +34,13 @@ async function eventById(id){
 exports.main=async function(event){
  event=event||{};
  if(event.action==='list'){
-  const r=await db.collection('activities').where({status:'published'}).limit(50).get();
-  const rows=await attachPosters(r.data);
+  const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+  const published={status:'published',historical:db.command.neq(true)};
+  const activities=db.collection('activities');
+  const upcoming=await activities.where({...published,startDate:db.command.gte(today)}).orderBy('startDate','asc').limit(50).get();
+  const remaining=50-upcoming.data.length;
+  const past=remaining?await activities.where({...published,startDate:db.command.lt(today)}).orderBy('startDate','desc').limit(remaining).get():{data:[]};
+  const rows=await attachPosters(upcoming.data.concat(past.data));
   return {activities:rows.sort((a,b)=>(a.startDate+a.startTime).localeCompare(b.startDate+b.startTime))};
  }
  if(event.action==='detail'){

@@ -1,9 +1,10 @@
 var club=require('../../utils/club-home');
-function stage(a,now){if(a.status==='cancelled')return 'cancelled';if(a.status==='draft')return 'draft';if(a.feedbackOpen)return 'ended';return Date.parse(a.startDate+'T'+a.startTime+':00+08:00')>now?'upcoming':'started';}
+function stage(a,now){if(a.status==='cancelled')return 'cancelled';if(a.status==='draft')return 'draft';if(a.historical||a.feedbackOpen)return 'ended';return Date.parse(a.startDate+'T'+a.startTime+':00+08:00')>now?'upcoming':'started';}
 var stageLabels={draft:'草稿',upcoming:'报名中',started:'已开始',ended:'已结束',cancelled:'已取消'};
+function isPast(date,time){return Date.parse(date+'T'+time+':00+08:00')<=Date.now();}
 function themes(category){return [{id:'',name:'不指定主题'}].concat(club.products.filter(function(p){return p.category===category;}));}
 Page({
- data:{editVersion:0,editId:'',posterFileID:'',filter:'all',filters:[{id:'all',name:'全部'},{id:'upcoming',name:'报名中'},{id:'draft',name:'草稿'},{id:'started',name:'已开始'},{id:'ended',name:'已结束'},{id:'cancelled',name:'已取消'}],visible:[],feeEnabled:false,feeInput:'',capacityInput:'',mode:'manage',title:'',description:'',location:'',date:'',time:'19:30',categories:['主题社交','德州活动','知识分享','户外运动','创业共创','其他'],categoryIndex:0,themeOptions:themes('主题社交'),themeIndex:0,activities:[],isSuperAdmin:false,loading:false,busy:false,error:'',posterLocalPath:'',posterExt:'jpg',isTest:false},
+ data:{editVersion:0,editId:'',posterFileID:'',filter:'all',filters:[{id:'all',name:'全部'},{id:'upcoming',name:'报名中'},{id:'draft',name:'草稿'},{id:'started',name:'已开始'},{id:'ended',name:'已结束'},{id:'cancelled',name:'已取消'}],visible:[],feeEnabled:false,feeInput:'',capacityInput:'',mode:'manage',title:'',description:'',location:'',date:'',time:'19:30',categories:['主题社交','德州活动','知识分享','户外运动','创业共创','其他'],categoryIndex:0,themeOptions:themes('主题社交'),themeIndex:0,activities:[],isSuperAdmin:false,loading:false,busy:false,error:'',posterLocalPath:'',posterExt:'jpg',isTest:false,daily:false,repeatUntil:'',historical:false},
  onLoad:function(o){var mode=o&&['create','edit'].indexOf(o.mode)>=0?o.mode:'manage';wx.setNavigationBarTitle({title:mode==='edit'?'编辑活动':mode==='create'?'创建活动':'活动管理'});this.setData({mode:mode,date:new Date(Date.now()+86400000+28800000).toISOString().slice(0,10),editId:o&&o.id||''});if(mode==='edit')this.loadEdit();},
  onShow:function(){
   if(this.data.mode!=='manage')return;
@@ -19,7 +20,12 @@ Page({
    console.warn('[admin:activities:role]',error.errCode||'UNAVAILABLE');
   }
  },
- onTitle:function(e){this.setData({title:e.detail.value});},onDescription:function(e){this.setData({description:e.detail.value});},onLocation:function(e){this.setData({location:e.detail.value});},onDate:function(e){this.setData({date:e.detail.value});},onTime:function(e){this.setData({time:e.detail.value});},onCategory:function(e){var i=Number(e.detail.value),opts=themes(this.data.categories[i]);this.setData({categoryIndex:i,themeOptions:opts,themeIndex:opts.length===2?1:0});},onTheme:function(e){this.setData({themeIndex:Number(e.detail.value)});},onTest:function(e){this.setData({isTest:!!e.detail.value});},
+ onTitle:function(e){this.setData({title:e.detail.value});},onDescription:function(e){this.setData({description:e.detail.value});},onLocation:function(e){this.setData({location:e.detail.value});},onDate:function(e){this.updateStart(e.detail.value,this.data.time);},onTime:function(e){this.updateStart(this.data.date,e.detail.value);},onCategory:function(e){var i=Number(e.detail.value),opts=themes(this.data.categories[i]);this.setData({categoryIndex:i,themeOptions:opts,themeIndex:opts.length===2?1:0});},onTheme:function(e){this.setData({themeIndex:Number(e.detail.value)});},onTest:function(e){this.setData({isTest:!!e.detail.value});},
+ onDaily:function(e){this.setData({daily:!!e.detail.value,repeatUntil:this.data.repeatUntil||this.data.date});},
+ onRepeatUntil:function(e){this.setData({repeatUntil:e.detail.value});},
+ updateStart:function(date,time){
+  this.setData({date:date,time:time,historical:this.data.mode==='create'&&isPast(date,time)});
+ },
  onFeeEnabled:function(e){this.setData({feeEnabled:!!e.detail.value});},onFee:function(e){this.setData({feeInput:e.detail.value});},onCapacity:function(e){this.setData({capacityInput:e.detail.value});},
  choosePoster:function(){
   var page=this;if(page.data.busy)return;
@@ -43,9 +49,48 @@ Page({
   var fee=page.data.feeEnabled?String(page.data.feeInput).trim():'0',cap=String(page.data.capacityInput).trim()||'0';
   if(!/^\d{1,5}(\.\d{1,2})?$/.test(fee)||Number(fee)>10000||(page.data.feeEnabled&&Number(fee)<=0)||!/^\d{1,4}$/.test(cap)||Number(cap)>1000)return wx.showToast({title:'请填写有效报名费用及人数',icon:'none'});
   var request={feeFen:Math.round(Number(fee)*100),capacity:Number(cap),action:page.data.mode==='edit'?'edit':'create',id:page.data.editId,editVersion:page.data.editVersion,title:page.data.title.trim(),description:page.data.description.trim(),location:page.data.location.trim(),startDate:page.data.date,startTime:page.data.time,category:page.data.categories[page.data.categoryIndex],productId:page.data.themeOptions[page.data.themeIndex].id,posterFileID:page.data.posterFileID,isTest:page.data.isTest};
-  page.setData({busy:true});var upload=Promise.resolve();
-  if(page.data.posterLocalPath)upload=wx.cloud.uploadFile({cloudPath:'activity-posters/cover_'+Date.now()+'_'+Math.random().toString(36).slice(2,12)+'.'+page.data.posterExt,filePath:page.data.posterLocalPath}).then(function(r){if(!r.fileID)throw Error('POSTER_UPLOAD_FAILED');request.posterFileID=r.fileID;});
-  upload.then(function(){return wx.cloud.callFunction({name:'activityAdmin',data:request});}).then(function(r){if(!r.result||!r.result.id)throw Error('CREATE_FAILED');if(page.data.mode==='edit'){wx.showToast({title:'已保存'});wx.navigateBack();return;}page.setData({title:'',description:'',location:'',posterLocalPath:'',isTest:false,feeEnabled:false,feeInput:'',capacityInput:''});wx.showModal({title:'草稿已创建',content:'前往活动管理发布草稿？',confirmText:'去管理',cancelText:'继续创建',success:function(v){if(v.confirm)wx.redirectTo({url:'/pages/admin-activities/index?mode=manage'});}});}).catch(function(e){console.error('[admin:activities:create]',e);wx.showModal({title:'保存失败',content:String(e.errMsg||e.message||'').indexOf('CONCURRENT_UPDATE')>=0?'活动信息或报名状态已变化，请返回后重新编辑。':String(e.errMsg||e.message||'').indexOf('SIGNUPS_EXIST')>=0?'已有报名，不能修改费用或人数上限。':String(e.errMsg||e.message||'').indexOf('EDIT_NOT_AVAILABLE')>=0?'已开始、已签到或取消的活动不能编辑。':'请检查活动日期、图片上传、云函数与数据库。',showCancel:false});}).then(function(){page.setData({busy:false});});
+  if(request.action==='create'&&page.data.daily){
+   var days=(Date.parse(page.data.repeatUntil)-Date.parse(request.startDate))/86400000+1;
+   if(!(days>=1&&days<=30)||isPast(request.startDate,request.startTime)){
+    return wx.showModal({title:'请检查每日活动日期',content:'首场要在未来，结束日期须在首场起 30 天内。',showCancel:false});
+   }
+   request.repeatUntil=page.data.repeatUntil;
+  }
+  var signature=JSON.stringify([request,page.data.posterLocalPath]);
+  if(!page._pendingSave||page._pendingSave.signature!==signature){
+   page._pendingSave={signature:signature,id:Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2)};
+  }
+  var pending=page._pendingSave;
+  if(request.repeatUntil)request.requestId=pending.id;
+  page.setData({busy:true});
+  var upload=Promise.resolve(pending.fileID||request.posterFileID);
+  if(page.data.posterLocalPath&&!pending.fileID){
+   upload=wx.cloud.uploadFile({
+    cloudPath:'activity-posters/cover_'+pending.id+'.'+page.data.posterExt,
+    filePath:page.data.posterLocalPath
+   }).then(function(r){if(!r.fileID)throw Error('POSTER_UPLOAD_FAILED');pending.fileID=r.fileID;return r.fileID;});
+  }
+  upload.then(function(fileID){
+   request.posterFileID=fileID;
+   return wx.cloud.callFunction({name:'activityAdmin',data:request});
+  }).then(function(r){
+   var result=r.result;
+   if(!result||!result.id)throw Error('CREATE_FAILED');
+   page._pendingSave=null;
+   if(page.data.mode==='edit'){wx.showToast({title:'已保存'});wx.navigateBack();return;}
+   page.setData({title:'',description:'',location:'',posterLocalPath:'',posterFileID:'',isTest:false,feeEnabled:false,feeInput:'',capacityInput:'',daily:false,repeatUntil:''});
+   var title=result.historical?'历史活动已创建':result.count?('已发布 '+result.count+' 场活动'):'草稿已创建';
+   var content=result.historical?'可在活动管理的「已结束」中找到这场活动。':result.count?'可在活动管理中查看和调整每场活动。':'前往活动管理发布草稿？';
+   wx.showModal({title:title,content:content,confirmText:'去管理',cancelText:'继续创建',success:function(v){
+    if(v.confirm)wx.redirectTo({url:'/pages/admin-activities/index?mode=manage'});
+   }});
+  }).catch(function(e){
+   console.error('[admin:activities:create]',e);
+   var message=String(e.errMsg||e.message||'');
+   var errors={CONCURRENT_UPDATE:'活动信息或报名状态已变化，请返回后重新编辑。',SIGNUPS_EXIST:'已有报名，不能修改费用或人数上限。',EDIT_NOT_AVAILABLE:'已开始、已签到或取消的活动不能编辑。',INVALID_REPEAT_RANGE:'每日活动可一次安排 1 至 30 天。',REPEAT_START_PAST:'首场时间已过，请重新选择日期和时间。'};
+   var key=Object.keys(errors).find(function(code){return message.indexOf(code)>=0;});
+   wx.showModal({title:'保存失败',content:errors[key]||'请检查活动日期、图片上传、云函数与数据库。',showCancel:false});
+  }).then(function(){page.setData({busy:false});});
  },
  act:function(e){
   var page=this,action=e.currentTarget.dataset.action,id=e.currentTarget.dataset.id;if(page.data.busy)return;
