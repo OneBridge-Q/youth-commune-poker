@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { awardPlacement, voidPlacement, trophy } = require('../cloudfunctions/championAdmin/placements');
+const { awardPlacement, voidPlacement, trophy, recordElimination } = require('../cloudfunctions/championAdmin/placements');
 
 const activity = { title: '红圈SNG', status: 'published', storeId: 'store', startsAt: new Date(0) };
 const signupId = member => 'as_' + createHash('sha256').update('event:' + member).digest('hex').slice(0, 36);
@@ -74,6 +74,27 @@ async function test() {
  const replacement = await award('b', 2);
  assert.notEqual(replacement.id, second.id);
  assert.equal(records.members.b.skillPoints, 6);
+ await assert.rejects(awardPlacement(db, 'admin', 'event', 'b', 1, true), /PLACEMENT_TAKEN/);
+ await voidPlacement(db, 'admin', replacement.id);
+ const coChampion = await awardPlacement(db, 'admin', 'event', 'b', 1, true);
+ assert.equal(records.members.b.skillPoints, 8);
+ assert.equal(records.activities.event.firstPlacement.awardId, first.id);
+ assert.equal(records.activities.event.coChampionPlacement.awardId, coChampion.id);
+ assert.equal(trophy(records.champion_awards[coChampion.id]), '单场SNG冠军奖杯');
+ assert.deepEqual(await awardPlacement(db, 'admin', 'event', 'b', 1, true),
+  { id: coChampion.id, unchanged: true });
+ await assert.rejects(recordElimination(db, 'other', 'event', 'a'), /WRONG_STORE/);
+ await assert.rejects(recordElimination(db, 'admin', 'event', 'c'), /CHECK_IN_REQUIRED/);
+ records.activity_signups[signupId('c')] = signup('c');
+ await assert.rejects(recordElimination(db, 'admin', 'event', 'c'), /NO_SKILL_POINTS/);
+ assert.deepEqual(await recordElimination(db, 'admin', 'event', 'b'), { points: -1 });
+ assert.deepEqual(await recordElimination(db, 'admin', 'event', 'b'), { unchanged: true });
+ assert.equal(records.members.b.skillPoints, 7);
+ assert.equal(records.activities.event.skillEliminations.length, 1);
+ assert.equal(records.champion_awards[coChampion.id].status, 'verified');
+ await voidPlacement(db, 'admin', coChampion.id);
+ assert.equal(records.activities.event.coChampionPlacement, undefined);
+ assert.equal(records.members.b.skillPoints, 4);
  assert.equal(trophy({ competitionType: 'weekly', place: 1 }), '周赛冠军奖杯');
  assert.equal(trophy({ competitionType: 'monthly', place: 2 }), '月赛亚军奖杯');
  assert.equal(trophy({}), '冠军荣誉');

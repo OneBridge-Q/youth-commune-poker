@@ -88,7 +88,7 @@ exports.main=async function(event){
     const ref=tx.collection('activities').doc(item._id);
     const live=(await ref.get()).data;
     if(!live)throw Error('EVENT_NOT_FOUND');
-    if(live.firstPlacement||live.secondPlacement)throw Error('REVOKE_PLACEMENTS_FIRST');
+    if(live.firstPlacement||live.secondPlacement||live.coChampionPlacement)throw Error('REVOKE_PLACEMENTS_FIRST');
     if(action==='markTest'){
      await ref.update({data:{isTest:true,testMarkedBy:actor._id,testMarkedAt:db.serverDate(),updatedAt:db.serverDate()}});
      return {id:item._id,isTest:true};
