@@ -53,9 +53,9 @@
    </navigator>
    <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
    <block wx:if="{{adminExpanded}}">
-    <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" show-menu-by-longpress />
+    <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" binderror="onAdminCodeImageError" show-menu-by-longpress />
     <view wx:if="{{adminCode}}" class="code-note">{{adminCodeDay}} 当日有效 · 北京时间零点更新</view>
-    <button wx:elif="{{adminCodeError}}" class="retry-code" bindtap="loadAdminCode">签到码加载失败，点击重试</button>
+    <view wx:elif="{{adminCodeError}}" class="code-note">{{adminCodeError}} <button class="retry-code" bindtap="loadAdminCode">重试</button></view>
     <view class="admin-grid">
      <view class="admin-tile" hover-class="control-pressed" bindtap="openActivityCreate">创建活动 <text>›</text></view>
      <view class="admin-tile" hover-class="control-pressed" bindtap="openChampionAdmin">赛果与奖杯管理 <text>›</text></view>

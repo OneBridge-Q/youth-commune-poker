@@ -84,6 +84,18 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
   assert.equal((await run({...check,token:nextToken})).status,'checked_in');
   assert.equal((await run({action:'storeCheckInStatus'})).count,2);
  });
+ await test('an invalid stored QR token is replaced and the new code checks in',async()=>{
+  const qr={action:'storeCheckInCode'};
+  await run(qr);
+  tables.store_checkins[0].token='invalid token';
+  const replacement=await run(qr);
+  assert.equal(replacement.format,'png');
+  assert.equal(tables.store_checkins.length,1);
+  const token=tables.store_checkins[0].token;
+  assert.match(token,/^[a-f0-9]{32}$/);
+  ctx.OPENID='a-wx';
+  assert.equal((await run({action:'storeCheckIn',token})).status,'checked_in');
+ });
  await test('only superadmins can find members and backfill a started published activity',async()=>{
   const search={action:'searchMembers',activityId:'event',keyword:'会员'};
   const backfill={action:'backfill',activityId:'event',memberId:'a',expectedVersion:0,requestId:'request_0000000001'};
