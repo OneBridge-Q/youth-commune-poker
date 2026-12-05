@@ -2,7 +2,8 @@ const crypto = require('crypto');
 
 const POINTS = { 1: 3, 2: 1 };
 const SLOTS = { 1: 'firstPlacement', 2: 'secondPlacement' };
-const OTHER_SLOT = { 1: 'secondPlacement', 2: 'firstPlacement' };
+const CO_CHAMPION_SLOT = 'coChampionPlacement';
+const PLACEMENT_SLOTS = [SLOTS[1], CO_CHAMPION_SLOT, SLOTS[2]];
 
 function trophy(record) {
  const type = { sng: '单场SNG', weekly: '周赛', monthly: '月赛' }[record.competitionType];
@@ -20,40 +21,54 @@ async function get(tx, collection, id) {
  return (await tx.collection(collection).doc(id).get()).data;
 }
 
-async function awardPlacement(db, actorId, activityId, memberId, place) {
- if (place !== 1 && place !== 2) throw Error('INVALID_INPUT');
+async function eligibleActivity(tx, actorId, activityId) {
+ const activity = await get(tx, 'activities', activityId);
+ if (!activity) throw Error('ACTIVITY_NOT_FOUND');
+ assertAdmin(await get(tx, 'members', actorId), activity.storeId);
+ const begins = new Date(activity.startsAt || activity.startDate + 'T' + activity.startTime + ':00+08:00').getTime();
+ if (activity.status !== 'published' || activity.isTest === true || !Number.isFinite(begins) || begins > Date.now()) {
+  throw Error('ACTIVITY_NOT_ELIGIBLE');
+ }
+ return activity;
+}
+
+async function checkedInMember(tx, activity, activityId, memberId) {
+ const signupHash = crypto.createHash('sha256').update(activityId + ':' + memberId).digest('hex');
+ const signup = await get(tx, 'activity_signups', 'as_' + signupHash.slice(0, 36));
+ if (!signup || signup.activityId !== activityId || signup.memberId !== memberId ||
+     !['applied', 'attendance_only'].includes(signup.status) || signup.isTest === true ||
+     !signup.attendance || signup.attendance.status !== 'checked_in' || signup.attendance.isTest === true) {
+  throw Error('CHECK_IN_REQUIRED');
+ }
+ const member = await get(tx, 'members', memberId);
+ if (!member || member.storeId !== activity.storeId || (member.status && member.status !== 'active') || member.isTest === true) {
+  throw Error('MEMBER_NOT_ELIGIBLE');
+ }
+ return member;
+}
+
+async function awardPlacement(db, actorId, activityId, memberId, place, coChampion = false) {
+ if ((place !== 1 && place !== 2) || typeof coChampion !== 'boolean' || (coChampion && place !== 1)) {
+  throw Error('INVALID_INPUT');
+ }
+ const slot = coChampion ? CO_CHAMPION_SLOT : SLOTS[place];
  const awardId = 'sng_' + crypto.randomBytes(16).toString('hex');
  return db.runTransaction(async tx => {
-  const activity = await get(tx, 'activities', activityId);
-  if (!activity) throw Error('ACTIVITY_NOT_FOUND');
-  assertAdmin(await get(tx, 'members', actorId), activity.storeId);
-  const begins = new Date(activity.startsAt || activity.startDate + 'T' + activity.startTime + ':00+08:00').getTime();
-  if (activity.status !== 'published' || activity.isTest === true || !Number.isFinite(begins) || begins > Date.now()) {
-   throw Error('ACTIVITY_NOT_ELIGIBLE');
-  }
-  const slot = SLOTS[place];
+  const activity = await eligibleActivity(tx, actorId, activityId);
   const existing = activity[slot];
   if (existing && existing.memberId === memberId) return { id: existing.awardId, unchanged: true };
-  if (existing || (activity[OTHER_SLOT[place]] || {}).memberId === memberId) throw Error('PLACEMENT_TAKEN');
+  if (existing || PLACEMENT_SLOTS.some(key => (activity[key] || {}).memberId === memberId)) {
+   throw Error('PLACEMENT_TAKEN');
+  }
 
-  const signupHash = crypto.createHash('sha256').update(activityId + ':' + memberId).digest('hex');
-  const signup = await get(tx, 'activity_signups', 'as_' + signupHash.slice(0, 36));
-  if (!signup || signup.activityId !== activityId || signup.memberId !== memberId ||
-      !['applied', 'attendance_only'].includes(signup.status) || signup.isTest === true ||
-      !signup.attendance || signup.attendance.status !== 'checked_in' || signup.attendance.isTest === true) {
-   throw Error('CHECK_IN_REQUIRED');
-  }
-  const member = await get(tx, 'members', memberId);
-  if (!member || member.storeId !== activity.storeId || (member.status && member.status !== 'active') || member.isTest === true) {
-   throw Error('MEMBER_NOT_ELIGIBLE');
-  }
+  const member = await checkedInMember(tx, activity, activityId, memberId);
   const now = new Date();
   const points = POINTS[place];
   const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
   await tx.collection('activities').doc(activityId).update({ data: { [slot]: { awardId, memberId } } });
   await tx.collection('champion_awards').doc(awardId).set({ data: {
    activityId, memberId, memberName: member.nickname || '会员', storeId: activity.storeId,
-   eventName: activity.title, competitionType: 'sng', place, points, isTest: false,
+   eventName: activity.title, competitionType: 'sng', place, coChampion, points, isTest: false,
    status: 'verified', source: 'sng_placement', createdBy: actorId, reviewedBy: actorId,
    certificateId: 'RC-' + awardId.slice(4, 20).toUpperCase(),
    awardedAt: now, createdAt: now, reviewedAt: now, updatedAt: now
@@ -71,7 +86,7 @@ async function voidPlacement(db, actorId, awardId) {
   if (award.status === 'voided') return { id: awardId, status: 'voided' };
 
   const activity = await get(tx, 'activities', award.activityId);
-  const slot = SLOTS[award.place];
+  const slot = award.coChampion === true ? CO_CHAMPION_SLOT : SLOTS[award.place];
   if (!activity || !slot || !activity[slot] || activity[slot].awardId !== awardId || award.status !== 'verified') {
    throw Error('INVALID_TRANSITION');
   }
@@ -88,4 +103,24 @@ async function voidPlacement(db, actorId, awardId) {
  });
 }
 
-module.exports = { awardPlacement, voidPlacement, trophy };
+async function recordElimination(db, actorId, activityId, memberId) {
+ return db.runTransaction(async tx => {
+  const activity = await eligibleActivity(tx, actorId, activityId);
+  const records = activity.skillEliminations || [];
+  if (records.some(record => record.memberId === memberId)) return { unchanged: true };
+  const member = await checkedInMember(tx, activity, activityId, memberId);
+  const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
+  if (score < 1) throw Error('NO_SKILL_POINTS');
+
+  const record = {
+   memberId, memberName: member.nickname || '会员', points: -1, actorId, createdAt: new Date()
+  };
+  await tx.collection('activities').doc(activityId).update({ data: {
+   skillEliminations: records.concat(record)
+  } });
+  await tx.collection('members').doc(memberId).update({ data: { skillPoints: score - 1 } });
+  return { points: -1 };
+ });
+}
+
+module.exports = { awardPlacement, voidPlacement, trophy, recordElimination, PLACEMENT_SLOTS };

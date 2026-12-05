@@ -1,5 +1,5 @@
 Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activityLabels:[],activityIndex:-1,
- placeIndex:0,places:['冠军 · 战力 +3','亚军 · 战力 +1'],pending:[],verified:[],busy:false,activityError:false},
+ placeIndex:0,places:['冠军 · 战力 +3','亚军 · 战力 +1','冠军搭档 · 战力 +3','淘汰扣分 · 战力 −1'],pending:[],verified:[],busy:false,activityError:false},
  onShow(){this.refresh();this.loadActivities();},
  onKeyword(e){this.setData({keyword:e.detail.value});},
  async search(){if(this.data.keyword.trim().length<2)return wx.showToast({title:'至少输入2字',icon:'none'});try{const r=await wx.cloud.callFunction({name:'highlightAdmin',data:{action:'members',keyword:this.data.keyword.trim()}});this.setData({members:r.result.members||[]});}catch(e){wx.showToast({title:'搜索失败',icon:'none'});}},
@@ -24,11 +24,11 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
   const activity=this.data.activities[this.data.activityIndex];
   const sequence=(this._placementSequence||0)+1;
   this._placementSequence=sequence;
-  this.setData({placements:[],placementError:false});
+  this.setData({placements:[],eliminations:[],placementError:false});
   if(!activity)return;
   try{
    const res=await wx.cloud.callFunction({name:'championAdmin',data:{action:'list',status:'verified',activityId:activity.id}});
-   if(this._placementSequence===sequence)this.setData({placements:res.result.records||[]});
+   if(this._placementSequence===sequence)this.setData({placements:res.result.records||[],eliminations:res.result.eliminations||[]});
   }catch(e){
    if(this._placementSequence===sequence)this.setData({placementError:true});
   }
@@ -39,13 +39,23 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
   if(busy)return;
   const activity=activities[activityIndex];
   if(!activity||!memberId)return wx.showToast({title:'请选择活动和已签到会员',icon:'none'});
+  const elimination=placeIndex===3;
   this.setData({busy:true});
   try{
-   const res=await wx.cloud.callFunction({name:'championAdmin',data:{
-    action:'awardPlacement',activityId:activity.id,memberId,place:placeIndex+1
-   }});
-   if(!res.result||!res.result.id)throw Error('NO_AWARD');
-   wx.showToast({title:res.result.unchanged?'已录入':'奖杯与战力已发放',icon:'none'});
+   if(elimination){
+    const confirmation=await wx.showModal({
+     title:'确认淘汰扣分',
+     content:activity.title+'：扣除 '+this.data.memberName+' 1 点战力值？'
+    });
+    if(!confirmation.confirm)return;
+   }
+   const request=elimination
+    ? {action:'recordElimination',activityId:activity.id,memberId}
+    : {action:'awardPlacement',activityId:activity.id,memberId,place:placeIndex===1?2:1,coChampion:placeIndex===2};
+   const {result}=await wx.cloud.callFunction({name:'championAdmin',data:request});
+   if(!result||!(elimination?result.unchanged||result.points===-1:result.id))throw Error('SAVE_FAILED');
+   const title=result.unchanged?'已录入':elimination?'已扣除 1 点战力':'奖杯与战力已发放';
+   wx.showToast({title,icon:'none'});
    this.setData({memberId:'',memberName:''});
    this.refresh();
   }catch(e){
@@ -54,7 +64,8 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
     PLACEMENT_TAKEN:'该名次已录入，或会员已有本场名次。更正前请撤销原记录。',
     CHECK_IN_REQUIRED:'请在「活动管理 → 名单与签到」确认同一场活动、同一位会员已签到。若已补签，请检查 championAdmin 是否已部署最新版。',
     ACTIVITY_NOT_ELIGIBLE:'请选择已开始的正式活动。',
-    MEMBER_NOT_ELIGIBLE:'该会员不符合本场授奖条件。'
+    MEMBER_NOT_ELIGIBLE:'该会员不符合本场战力结算条件。',
+    NO_SKILL_POINTS:'该会员当前没有可扣除的战力值。'
    };
    const code=Object.keys(hints).find(key=>error.includes(key));
    wx.showModal({title:'赛果录入失败',content:hints[code]||'请确认账号权限及云函数部署后重试。',showCancel:false});

@@ -1,4 +1,4 @@
-<view class="card"><view class="heading">SNG赛果与奖杯</view><view class="muted">为已签到的会员录入名次。保存后自动发放奖杯和战力值。</view></view>
+<view class="card"><view class="heading">SNG赛果与奖杯</view><view class="muted">为已签到的会员发放奖杯或登记淘汰扣分。双人冠军请选择「冠军」和「冠军搭档」各录入一人。</view></view>
 <view class="card">
  <picker range="{{activityLabels}}" value="{{activityIndex<0?0:activityIndex}}" bindchange="chooseActivity" disabled="{{!activities.length||busy}}">
   <view class="row"><text>活动</text><text>{{activityLabels[activityIndex]||'选择正式活动'}} ›</text></view>
@@ -6,7 +6,7 @@
  <view wx:if="{{activityError}}" class="muted" bindtap="loadActivities">活动加载失败，点击重试</view>
  <view wx:elif="{{!activities.length}}" class="muted">暂无已开始的正式活动</view>
  <picker range="{{places}}" value="{{placeIndex}}" bindchange="choosePlace" disabled="{{busy}}">
-  <view class="row"><text>名次</text><text>{{places[placeIndex]}} ›</text></view>
+  <view class="row"><text>录入项目</text><text>{{places[placeIndex]}} ›</text></view>
  </picker>
  <input placeholder="会员昵称（至少2字）" bindinput="onKeyword" value="{{keyword}}" />
  <button size="mini" bindtap="search" disabled="{{busy}}">搜索会员</button>
@@ -14,7 +14,7 @@
   <text>{{item.nickname}}</text><text>选择</text>
  </view>
  <view>已选会员 {{memberName||'未选择'}}</view>
- <button type="primary" loading="{{busy}}" disabled="{{busy||activityIndex<0||!memberId}}" bindtap="create">录入名次并发放</button>
+ <button type="primary" loading="{{busy}}" disabled="{{busy||activityIndex<0||!memberId}}" bindtap="create">{{placeIndex===3?'登记淘汰扣分':'录入名次并发放'}}</button>
 </view>
 <view wx:if="{{activityIndex>=0}}" class="card">
  <view class="heading">本场已发放奖杯</view>
@@ -22,6 +22,12 @@
  <view wx:for="{{placements}}" wx:key="id" class="row">
   <text>{{item.trophy}} · {{item.memberName}}</text>
   <button size="mini" data-id="{{item.id}}" data-decision="voided" bindtap="review">撤销</button>
+ </view>
+</view>
+<view wx:if="{{activityIndex>=0&&eliminations.length}}" class="card">
+ <view class="heading">本场淘汰扣分</view>
+ <view wx:for="{{eliminations}}" wx:key="memberId" class="row">
+  <text>{{item.memberName}}</text><text>战力 {{item.points}}</text>
  </view>
 </view>
 <view class="card"><view class="heading">待审核</view><view wx:for="{{pending}}" wx:key="id" class="row"><text>{{item.eventName}} · {{item.memberId}}</text><view><button size="mini" data-id="{{item.id}}" data-decision="verified" bindtap="review">通过</button><button size="mini" data-id="{{item.id}}" data-decision="rejected" bindtap="review">驳回</button></view></view><view wx:if="{{!pending.length}}" class="muted">暂无待审核</view></view>
