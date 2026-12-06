@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
-const { awardPlacement, voidPlacement, trophy, recordElimination } = require('../cloudfunctions/championAdmin/placements');
+const { awardPlacement, voidPlacement, trophy, restoreActivityEliminations } = require('../cloudfunctions/championAdmin/placements');
 
 const activity = { title: '红圈SNG', status: 'published', storeId: 'store', startsAt: new Date(0) };
 const signupId = member => 'as_' + createHash('sha256').update('event:' + member).digest('hex').slice(0, 36);
@@ -83,18 +83,21 @@ async function test() {
  assert.equal(trophy(records.champion_awards[coChampion.id]), '单场SNG冠军奖杯');
  assert.deepEqual(await awardPlacement(db, 'admin', 'event', 'b', 1, true),
   { id: coChampion.id, unchanged: true });
- await assert.rejects(recordElimination(db, 'other', 'event', 'a'), /WRONG_STORE/);
- await assert.rejects(recordElimination(db, 'admin', 'event', 'c'), /CHECK_IN_REQUIRED/);
- records.activity_signups[signupId('c')] = signup('c');
- await assert.rejects(recordElimination(db, 'admin', 'event', 'c'), /NO_SKILL_POINTS/);
- assert.deepEqual(await recordElimination(db, 'admin', 'event', 'b'), { points: -1 });
- assert.deepEqual(await recordElimination(db, 'admin', 'event', 'b'), { unchanged: true });
- assert.equal(records.members.b.skillPoints, 7);
- assert.equal(records.activities.event.skillEliminations.length, 1);
+ records.members.b.skillPoints -= 1;
+ records.activities.event.skillEliminations = [
+  { memberId: 'b', points: -1 }, { memberId: 'deleted', points: -1 },
+  { memberId: 'a', points: -1, restoredAt: new Date(0) }
+ ];
+ assert.deepEqual(await restoreActivityEliminations(db, 'admin', 'event'), { restored: 1, missing: 1 });
+ assert.equal(records.members.b.skillPoints, 8);
+ assert.equal(records.members.a.skillPoints, 3);
+ assert.equal(records.activities.event.skillEliminations[0].restoredBy, 'admin');
+ assert.deepEqual(await restoreActivityEliminations(db, 'admin', 'event'), { restored: 0, missing: 1 });
+ assert.equal(records.members.b.skillPoints, 8);
  assert.equal(records.champion_awards[coChampion.id].status, 'verified');
  await voidPlacement(db, 'admin', coChampion.id);
  assert.equal(records.activities.event.coChampionPlacement, undefined);
- assert.equal(records.members.b.skillPoints, 4);
+ assert.equal(records.members.b.skillPoints, 5);
  assert.equal(trophy({ competitionType: 'weekly', place: 1 }), '周赛冠军奖杯');
  assert.equal(trophy({ competitionType: 'monthly', place: 2 }), '月赛亚军奖杯');
  assert.equal(trophy({}), '冠军荣誉');

@@ -103,24 +103,54 @@ async function voidPlacement(db, actorId, awardId) {
  });
 }
 
-async function recordElimination(db, actorId, activityId, memberId) {
+async function restoreActivityEliminations(db, actorId, activityId) {
  return db.runTransaction(async tx => {
-  const activity = await eligibleActivity(tx, actorId, activityId);
-  const records = activity.skillEliminations || [];
-  if (records.some(record => record.memberId === memberId)) return { unchanged: true };
-  const member = await checkedInMember(tx, activity, activityId, memberId);
-  const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
-  if (score < 1) throw Error('NO_SKILL_POINTS');
-
-  const record = {
-   memberId, memberName: member.nickname || '会员', points: -1, actorId, createdAt: new Date()
-  };
-  await tx.collection('activities').doc(activityId).update({ data: {
-   skillEliminations: records.concat(record)
-  } });
-  await tx.collection('members').doc(memberId).update({ data: { skillPoints: score - 1 } });
-  return { points: -1 };
+  const activity = await get(tx, 'activities', activityId);
+  const records = activity?.skillEliminations || [];
+  const restoredAt = new Date();
+  const totals = new Map();
+  const missing = [];
+  const updatedRecords = [];
+  for (const record of records) {
+   if (record.points !== -1 || record.restoredAt) {
+    updatedRecords.push(record);
+    continue;
+   }
+   const member = await get(tx, 'members', record.memberId);
+   if (!member) {
+    missing.push(record.memberId);
+    updatedRecords.push(record);
+    continue;
+   }
+   const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
+   totals.set(record.memberId, (totals.get(record.memberId) ?? score) + 1);
+   updatedRecords.push({ ...record, restoredAt, restoredBy: actorId });
+  }
+  for (const [memberId, skillPoints] of totals) {
+   await tx.collection('members').doc(memberId).update({ data: { skillPoints } });
+  }
+  const restored = updatedRecords.filter(record => record.restoredAt === restoredAt).length;
+  if (restored) {
+   await tx.collection('activities').doc(activityId).update({ data: { skillEliminations: updatedRecords } });
+  }
+  return { restored, missing: missing.length };
  });
 }
 
-module.exports = { awardPlacement, voidPlacement, trophy, recordElimination, PLACEMENT_SLOTS };
+async function restoreEliminations(db, actorId, cursor) {
+ const filter = { skillEliminations: db.command.exists(true) };
+ if (cursor) filter._id = db.command.gt(cursor);
+ const batchSize = 5;
+ const { data } = await db.collection('activities').where(filter).orderBy('_id', 'asc')
+  .field({ _id: true }).limit(batchSize).get();
+ let restored = 0;
+ let missing = 0;
+ for (const activity of data) {
+  const result = await restoreActivityEliminations(db, actorId, activity._id);
+  restored += result.restored;
+  missing += result.missing;
+ }
+ return { restored, missing, nextCursor: data.length === batchSize ? data[data.length - 1]._id : null };
+}
+
+module.exports = { awardPlacement, voidPlacement, trophy, restoreEliminations, restoreActivityEliminations, PLACEMENT_SLOTS };

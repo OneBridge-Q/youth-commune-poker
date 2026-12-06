@@ -1,5 +1,5 @@
 const {findMember,APP_ID}=require('./memberLookup');
-const {awardPlacement,voidPlacement,trophy,recordElimination,PLACEMENT_SLOTS}=require('./placements');
+const {awardPlacement,voidPlacement,trophy,restoreEliminations,PLACEMENT_SLOTS}=require('./placements');
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database({throwOnNotFound:false});
 function dateLabel(value){
  const time=new Date(value).getTime();
@@ -13,20 +13,24 @@ exports.main=async(event={})=>{
  if(actor.status&&actor.status!=='active')throw Error('FORBIDDEN');
  const isRoot=actor.role==='superadmin',action=event.action;
  if(action!=='mine'&&!['admin','superadmin'].includes(actor.role))throw Error('FORBIDDEN');
- if(action==='awardPlacement'||action==='recordElimination'){
+ if(action==='recordElimination')throw Error('ELIMINATION_SCORING_DISABLED');
+ if(action==='restoreEliminations'){
+  if(!isRoot)throw Error('SUPERADMIN_REQUIRED');
+  if(event.cursor!==undefined&&!valid(event.cursor))throw Error('INVALID_INPUT');
+  return restoreEliminations(db,actor._id,event.cursor);
+ }
+ if(action==='awardPlacement'){
   if(!valid(event.activityId)||!valid(event.memberId))throw Error('INVALID_INPUT');
-  if(action==='recordElimination')return recordElimination(db,actor._id,event.activityId,event.memberId);
   return awardPlacement(db,actor._id,event.activityId,event.memberId,event.place,event.coChampion);
  }
  if(action==='list'){
   const status=['pending','verified','rejected','voided'].includes(event.status)?event.status:'pending';
-  let rows,eliminations=[];
+  let rows;
   if(event.activityId!==undefined){
    if(!valid(event.activityId)||status!=='verified')throw Error('INVALID_INPUT');
    const activity=(await db.collection('activities').doc(event.activityId).get()).data;
    if(!activity||!activity.storeId)throw Error('ACTIVITY_NOT_FOUND');
    if(!isRoot&&activity.storeId!==actor.storeId)throw Error('WRONG_STORE');
-   eliminations=(activity.skillEliminations||[]).map(({memberId,memberName,points})=>({memberId,memberName,points}));
    const slots=PLACEMENT_SLOTS.map(key=>activity[key]).filter(Boolean);
    rows=await Promise.all(slots.map(async slot=>(await db.collection('champion_awards').doc(slot.awardId).get()).data));
    rows=rows.filter(row=>row&&row.status===status&&row.activityId===activity._id);
@@ -35,7 +39,7 @@ exports.main=async(event={})=>{
     .orderBy('createdAt','desc').limit(30).get();
    rows=q.data;
   }
-  return {eliminations,records:rows.map(x=>({id:x._id,memberId:x.memberId,eventName:x.eventName,memberName:x.memberName||'',
+  return {isSuperAdmin:isRoot,records:rows.map(x=>({id:x._id,memberId:x.memberId,eventName:x.eventName,memberName:x.memberName||'',
    trophy:trophy(x),placement:x.source==='sng_placement',status:x.status,certificateId:x.certificateId||'',isTest:x.isTest===true}))};
  }
  if(action==='mine'){
