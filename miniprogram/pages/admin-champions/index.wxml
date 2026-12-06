@@ -24,8 +24,11 @@
   <button size="mini" data-id="{{item.id}}" data-decision="voided" bindtap="review">撤销</button>
  </view>
 </view>
-<view wx:if="{{isSuperAdmin}}" class="card">
- <button loading="{{busy}}" disabled="{{busy}}" bindtap="restoreEliminations">恢复历史淘汰扣分</button>
+<view class="card">
+ <button loading="{{busy}}" disabled="{{busy||restoreAccess!=='ready'}}" bindtap="restoreEliminations">恢复历史淘汰扣分</button>
+ <view wx:if="{{restoreAccess==='outdated'}}" class="muted">请向当前云环境部署新版 championAdmin 后重进此页。</view>
+ <view wx:elif="{{restoreAccess==='forbidden'}}" class="muted">请使用超级管理员账号执行补分。</view>
+ <view wx:elif="{{restoreAccess==='failed'}}" class="muted" bindtap="refresh">补分权限检查失败，点击重试</view>
 </view>
 <view class="card"><view class="heading">待审核</view><view wx:for="{{pending}}" wx:key="id" class="row"><text>{{item.eventName}} · {{item.memberId}}</text><view><button size="mini" data-id="{{item.id}}" data-decision="verified" bindtap="review">通过</button><button size="mini" data-id="{{item.id}}" data-decision="rejected" bindtap="review">驳回</button></view></view><view wx:if="{{!pending.length}}" class="muted">暂无待审核</view></view>
 <view class="card"><view class="heading">历史证书</view><view wx:for="{{verified}}" wx:key="id" class="row"><text>{{item.eventName}} · {{item.trophy}} {{item.memberName}} {{item.isTest?'[测试]':''}}</text><button wx:if="{{!item.placement}}" size="mini" data-id="{{item.id}}" data-test="{{item.isTest}}" bindtap="markTest">{{item.isTest?'恢复正式':'标为测试'}}</button><button size="mini" data-id="{{item.id}}" data-decision="voided" bindtap="review">撤销</button></view><view wx:if="{{!verified.length}}" class="muted">暂无已发放荣誉</view></view>

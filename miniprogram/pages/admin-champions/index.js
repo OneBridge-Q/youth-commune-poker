@@ -61,7 +61,7 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
   }finally{this.setData({busy:false});}
  },
  async restoreEliminations(){
-  if(this.data.busy||!this.data.isSuperAdmin)return;
+  if(this.data.busy||this.data.restoreAccess!=='ready')return;
   this.setData({busy:true});
   let restored=0,missing=0;
   try{
@@ -82,7 +82,20 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
    wx.showModal({title:'补分未完成',content:'本次收到 '+restored+' 分的补分回执。可再次运行，已补回的记录会自动跳过。',showCancel:false});
   }finally{this.setData({busy:false});}
  },
- async refresh(){this.refreshPlacements();try{const [a,b]=await Promise.all(['pending','verified'].map(status=>wx.cloud.callFunction({name:'championAdmin',data:{action:'list',status}})));this.setData({isSuperAdmin:a.result.isSuperAdmin===true,pending:a.result.records||[],verified:(b.result.records||[]).filter(item=>!item.placement)});}catch(e){wx.showToast({title:'列表加载失败',icon:'none'});}},
+ async refresh(){
+  this.refreshPlacements();
+  this.setData({restoreAccess:'loading'});
+  try{
+   const {result}=await wx.cloud.callFunction({name:'championAdmin',data:{action:'list',status:'pending'}});
+   const restoreAccess=typeof result.isSuperAdmin!=='boolean'?'outdated':result.isSuperAdmin?'ready':'forbidden';
+   this.setData({restoreAccess,pending:result.records||[]});
+   const {result:verified}=await wx.cloud.callFunction({name:'championAdmin',data:{action:'list',status:'verified'}});
+   this.setData({verified:(verified.records||[]).filter(item=>!item.placement)});
+  }catch(e){
+   if(this.data.restoreAccess==='loading')this.setData({restoreAccess:'failed'});
+   wx.showToast({title:'列表加载失败',icon:'none'});
+  }
+ },
  markTest(e){const id=e.currentTarget.dataset.id,isTest=e.currentTarget.dataset.test!==true,page=this;
  wx.showModal({title:isTest?'标记测试证书':'恢复正式证书',content:isTest?'确认这是联调测试荣誉，不计入成长履历？':'确认该证书对应真实活动，应纳入成长履历？',success:async function(r){
  if(!r.confirm)return;
