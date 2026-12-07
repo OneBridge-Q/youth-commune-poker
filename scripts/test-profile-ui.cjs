@@ -38,7 +38,27 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
  await test('avatar errors do not hide profile',async()=>{const x=pageAt('profile',o=>Promise.resolve({result:o.name==='memberHome'?{registered:true,member:{nickname:'苏提',avatarFileID:'cloud://x'}}:o.name==='adminProfile'?{role:'member'}:{records:[],applications:[]}}));x.page.onShow();await tick();assert.equal(x.page.data.nickname,'苏提');assert.equal(x.page.data.registered,true);assert.equal(x.page.data.isAdmin,false);});
  await test('charisma card links to rules page',async()=>{const s=fs.readFileSync(path.join(root,'miniprogram/pages/profile/index.wxml'),'utf8');assert(s.includes('url="/pages/charisma/index"'));});
  await test('stale requests after tab leave cannot overwrite current identity',async()=>{let resolve;const x=pageAt('profile',()=>new Promise(r=>{resolve=r;}));x.page.onShow();x.page.onHide();resolve({result:{registered:true,member:{nickname:'stale'}}});await tick();assert.notEqual(x.page.data.nickname,'stale');});
- await test('activity failure leaves profile usable and reports retry',async()=>{const x=pageAt('profile',o=>o.name==='activityMember'?Promise.reject(Error('offline')):Promise.resolve({result:o.name==='memberHome'?{registered:true,member:{nickname:'苏提'}}:{records:[]}}));x.page.onShow();await tick();assert.equal(x.page.data.registered,true);assert(x.page.data.activitiesError);});
+ await test('reward wall loads on demand and retains the trophy detail link',async()=>{
+  const x=pageAt('profile',()=>Promise.resolve({result:{records:[{id:'trophy-1'}]}}));
+  assert.equal(x.calls.length,0);
+  x.page.toggleRewardWall();
+  await tick();
+  assert.equal(x.calls[0].data.action,'mine');
+  assert.equal(x.page.data.championPreview[0].id,'trophy-1');
+  x.page.openChampion({currentTarget:{dataset:{id:'trophy-1'}}});
+  assert.equal(x.nav[0],'/pages/moment/index?type=champion&id=trophy-1');
+ });
+ await test('activity links open the appropriate participation tabs',async()=>{
+  for(const [options,expected] of [[{},'attended'],[{tab:'applied'},'applied']]){
+   const x=pageAt('participation',()=>Promise.resolve({result:{
+    participated:[{activityId:'attended'}],applications:[{activityId:'applied'}]
+   }}));
+   x.page.onLoad(options);
+   x.page.onShow();
+   await tick();
+   assert.equal(x.page.data.visible[0].activityId,expected);
+  }
+ });
  await test('ranking rejects older unscoped service',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{rows:[{nickname:'stranger',score:99}],me:{}}}));x.page.onShow();await tick();assert(x.page.data.error.includes('重新部署'));assert.equal(x.page.data.rows.length,0);});
  await test('ranking accepts explicit store scope without a personal card',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'store',storeId:'store-001',nextOffset:null,rows:[{nickname:'同店会员',score:9,rank:1,key:'x'}]}}));x.page.onShow();await tick();assert.equal(x.page.data.rows.length,1);assert.equal(x.page.data.storeId,'store-001');assert.equal(x.page.data.me,undefined);});
  await test('ranking rejects older friends response',async()=>{const x=pageAt('ranking',()=>Promise.resolve({result:{board:'battle',scope:'confirmed_friends',friendCount:1,rows:[{nickname:'old',score:9}]}}));x.page.onShow();await tick();assert(x.page.data.error.includes('重新部署'));assert.equal(x.page.data.rows.length,0);});
@@ -77,9 +97,10 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
   const profile=fs.readFileSync(path.join(root,'miniprogram/pages/profile/index.wxml'),'utf8');
   assert(home.includes('深圳福田'));
   assert(home.indexOf('class="recap-cover"')<home.indexOf('class="recap-content"'));
-  assert(profile.indexOf('class="section-card admin-card"')<profile.indexOf('/pages/member-recaps/index?preview=1'));
+  assert.match(profile,/<block wx:if="{{isSuperAdmin}}">\s*<view[^>]+bindtap="toggleAdmin">/);
+  assert(profile.indexOf('class="admin-panel"')<profile.indexOf('/pages/member-recaps/index?preview=1'));
   assert(profile.indexOf('/pages/member-recaps/index?preview=1')<profile.indexOf('已报名 · 待签到'));
-  assert(profile.includes('wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory"'));
+  assert(profile.includes('url="/pages/admin-members/index?mode=directory"'));
  });
  await test('home thumbnails open recap detail, and only detail photos open the image gallery',async()=>{
   const photos=['https://example.test/portrait.jpg','https://example.test/landscape.jpg'];

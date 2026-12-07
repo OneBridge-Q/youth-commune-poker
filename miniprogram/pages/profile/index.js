@@ -2,14 +2,14 @@ const {loadStoreCode,storeCodeError}=require('../../utils/store-check-in');
 const SIGNED_OUT='redcircle:signed-out';
 function displayScore(value){return typeof value==='number'&&isFinite(value)?String(value):'0';}
 Page({
- data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,memberCount:null,adminExpanded:false,champions:[],championPreview:[],recapLabels:[],myActivities:[],activityPreview:[],showAllActivities:false,showAllChampions:false,activitiesLoading:false,activitiesError:'',championsLoading:false,championsError:''},
+ data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,memberCount:null,adminExpanded:false,rewardExpanded:false,champions:[],championPreview:[],showAllChampions:false,championsLoading:false,championsError:''},
  onLoad:function(){wx.setNavigationBarTitle({title:'我的 · 红圈青年'});},
  onShow:function(){this.loadProfile();},
  onHide:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
  onUnload:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
  loadProfile:function(){
   var page=this,seq=(page._seq||0)+1;page._seq=seq;
-  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],recapLabels:[],myActivities:[],activityPreview:[],activitiesError:'',championsError:''});
+  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],championsLoading:false,championNextOffset:0,championsError:''});
   if(wx.getStorageSync(SIGNED_OUT)){
    page.setData({loading:false,signedOut:true});
    return;
@@ -25,12 +25,13 @@ Page({
    if(m.avatarFileID){
     wx.cloud.getTempFileURL({fileList:[m.avatarFileID]}).then(function(f){var file=f.fileList&&f.fileList[0];if(seq===page._seq&&file&&file.tempFileURL)page.setData({avatarSrc:file.tempFileURL});}).catch(function(){/* An unavailable avatar must not hide the member card. */});
    }
-   page.loadStoreCheckInCount(seq);page.loadMyActivities(seq);page.loadChampions(seq);
+   page.loadStoreCheckInCount(seq);
+   if(page.data.rewardExpanded)page.loadChampions(seq);
    wx.cloud.callFunction({name:'adminProfile'}).then(function(r){if(seq!==page._seq)return;
     const isAdmin=!!(r.result&&['admin','superadmin'].includes(r.result.role));
     const isSuperAdmin=isAdmin&&r.result.role==='superadmin';
     page.setData({isAdmin,isSuperAdmin});
-    if(isAdmin&&page.data.adminExpanded)page.loadAdminCode();
+    if(isSuperAdmin&&page.data.adminExpanded)page.loadAdminCode();
     if(isSuperAdmin)page.loadMemberCount(seq);}).catch(function(){if(seq===page._seq)page.setData({isAdmin:false});});
   }).catch(function(){if(seq===page._seq)page.setData({loading:false,error:'个人资料暂未加载，请重试。',isAdmin:false});});
  },
@@ -62,12 +63,10 @@ Page({
    if(seq===this._seq&&Number.isSafeInteger(count)&&count>=0)this.setData({charmDisplay:String(count)});
   }).catch(()=>{});
  },
- loadMyActivities:function(seq){
-  var page=this;page.setData({activitiesLoading:true,activitiesError:''});
-  wx.cloud.callFunction({name:'activityMember',data:{action:'mine'}}).then(function(r){
-   if(seq!==page._seq)return;var result=r.result||{},rows=result.applications||[];
-   page.setData({recapLabels:result.recapLabels||[],myActivities:rows,activityPreview:page.data.showAllActivities?rows:rows.slice(0,3),activitiesLoading:false});
-  }).catch(function(){if(seq===page._seq)page.setData({activitiesLoading:false,activitiesError:'报名记录加载失败'});});
+ toggleRewardWall:function(){
+  const rewardExpanded=!this.data.rewardExpanded;
+  this.setData({rewardExpanded});
+  if(rewardExpanded&&!this.data.championsLoading&&!this.data.champions.length)this.loadChampions(this._seq);
  },
  loadChampions:function(seq,offset){
   var page=this;
@@ -83,11 +82,10 @@ Page({
  loadMoreChampions:function(){
   if(this.data.championNextOffset)this.loadChampions(this._seq,this.data.championNextOffset);
  },
- retryActivities:function(){this.loadMyActivities(this._seq);},
  retryChampions:function(){this.loadChampions(this._seq);},
- toggleActivities:function(){var show=!this.data.showAllActivities;this.setData({showAllActivities:show,activityPreview:show?this.data.myActivities:this.data.myActivities.slice(0,3)});},
  toggleChampions:function(){var show=!this.data.showAllChampions;this.setData({showAllChampions:show,championPreview:show?this.data.champions:this.data.champions.slice(0,3)});},
  toggleAdmin:function(){
+  if(!this.data.isSuperAdmin)return;
   const adminExpanded=!this.data.adminExpanded;
   this.setData({adminExpanded});
   if(adminExpanded&&!this.data.adminCode)this.loadAdminCode();
@@ -129,8 +127,6 @@ Page({
  openRegister:function(){wx.navigateTo({url:'/pages/register/index'});},
  editProfile:function(){wx.navigateTo({url:'/pages/register/index?mode=edit'});},
  openActivities:function(){wx.navigateTo({url:'/pages/activities/index'});},
- openActivity:function(e){if(e.currentTarget.dataset.id)wx.navigateTo({url:'/pages/activity-detail/index?id='+encodeURIComponent(e.currentTarget.dataset.id)});},
- openHighlights:function(){wx.navigateTo({url:'/pages/highlights/index'});},
  openChampion:function(e){if(e.currentTarget.dataset.id)wx.navigateTo({url:'/pages/moment/index?type=champion&id='+encodeURIComponent(e.currentTarget.dataset.id)});},
  openAdmin:function(){wx.navigateTo({url:'/pages/admin-highlights/index'});},
  openChampionAdmin:function(){wx.navigateTo({url:'/pages/admin-champions/index'});},

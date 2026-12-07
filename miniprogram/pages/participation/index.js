@@ -1,5 +1,6 @@
 Page({
  data:{loading:true,error:'',tab:'attended',applications:[],participated:[],visible:[],limit:30},
+ onLoad:function(options){if(options&&options.tab==='applied')this.setData({tab:'applied'});},
  onShow:function(){this.load();},onHide:function(){this._seq=(this._seq||0)+1;},
  load:function(){var page=this,seq=(page._seq||0)+1;page._seq=seq;page.setData({loading:true,error:'',visible:[]});
   wx.cloud.callFunction({name:'activityMember',data:{action:'mine'}}).then(function(r){

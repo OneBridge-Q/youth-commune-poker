@@ -28,56 +28,54 @@
  </view>
  <block wx:if="{{registered&&!loading&&!error}}">
   <view class="shortcut-grid">
-   <view class="shortcut" hover-class="control-pressed" bindtap="openHighlights">
+   <navigator url="/pages/highlights/index" class="shortcut" hover-class="control-pressed">
     <view class="shortcut-icon hands-icon">♠</view>
     <view class="shortcut-title">精彩手牌 <text>›</text></view>
-   </view>
-  </view>
-  <navigator url="/pages/participation/index" class="section-card participation-link" hover-class="control-pressed">
-   <view class="shortcut-icon participation-icon">✓</view>
-   <view class="section-name">活动记录</view>
-   <text class="row-chevron">›</text>
-  </navigator>
-  <navigator url="/pages/venue-orders/index" class="section-card participation-link" hover-class="control-pressed">
-   <view class="section-name">我的场地预约</view>
-   <text class="row-chevron">›</text>
-  </navigator>
-  <view wx:if="{{isAdmin}}" class="section-card admin-card">
-   <view class="section-heading admin-heading" hover-class="control-pressed" bindtap="toggleAdmin">
-    <view class="section-name">管理工作台</view>
-    <text class="section-link">{{adminExpanded?'收起 ⌃':'展开 ⌄'}}</text>
-   </view>
-   <navigator url="/pages/check-in/index?manage=1" class="admin-code-link" hover-class="control-pressed">今日门店签到码 <text>›</text></navigator>
-   <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory" class="admin-code-link" hover-class="control-pressed">
-    Club成员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
    </navigator>
-   <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-venues/index" class="admin-code-link" hover-class="control-pressed">场地管理 <text>›</text></navigator>
-   <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
-   <block wx:if="{{adminExpanded}}">
-    <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" binderror="onAdminCodeImageError" show-menu-by-longpress />
-    <view wx:if="{{adminCode}}" class="code-note">{{adminCodeDay}} 当日有效 · 北京时间零点更新</view>
-    <view wx:elif="{{adminCodeError}}" class="code-note">{{adminCodeError}} <button class="retry-code" bindtap="loadAdminCode">重试</button></view>
-    <view class="admin-grid">
-     <view class="admin-tile" hover-class="control-pressed" bindtap="openActivityCreate">创建活动 <text>›</text></view>
-     <view class="admin-tile" hover-class="control-pressed" bindtap="openChampionAdmin">赛果与奖杯管理 <text>›</text></view>
-     <view class="admin-tile" hover-class="control-pressed" bindtap="openAdmin">精彩手牌管理 <text>›</text></view>
-     <view class="admin-tile" hover-class="control-pressed" bindtap="openRecapAdmin">往期活动回顾 <text>›</text></view>
-     <navigator url="/pages/member-recaps/index?preview=1" class="admin-tile" hover-class="control-pressed">季度／年度回顾预览 <text>›</text></navigator>
-     <navigator url="/pages/admin-members/index" class="admin-tile" hover-class="control-pressed">指派管理员 <text>›</text></navigator>
-    </view>
-   </block>
+   <view class="shortcut" hover-class="control-pressed" bindtap="toggleRewardWall">
+    <view class="shortcut-icon reward-icon">🏆</view>
+    <view class="shortcut-title">奖励墙 <text>{{rewardExpanded?'⌃':'⌄'}}</text></view>
+   </view>
   </view>
-  <view class="section-card">
-   <view class="section-heading"><view><view class="section-name">已报名 · 待签到</view></view><view class="section-link" bindtap="openActivities">发现活动 ›</view></view>
-   <view wx:if="{{activitiesLoading}}" class="section-state">报名记录加载中…</view>
-   <view wx:elif="{{activitiesError}}" class="section-state error-state" bindtap="retryActivities">{{activitiesError}}，点击重试</view>
-   <block wx:else><view wx:for="{{activityPreview}}" wx:key="activityId" class="detail-row" hover-class="control-pressed" data-id="{{item.activityId}}" bindtap="openActivity"><view class="row-mark"></view><view class="row-content"><view class="row-title">{{item.title}} {{item.isTest?'[测试]':''}}</view><view class="row-subtitle">{{item.startDate}} · {{item.startTime}}</view></view><text class="row-chevron">›</text></view><view wx:if="{{!myActivities.length}}" class="section-state">暂无待签到的活动。</view><view wx:if="{{myActivities.length>3}}" class="expand-link" bindtap="toggleActivities">{{showAllActivities?'收起':'查看全部报名'}} {{showAllActivities?'⌃':'⌄'}}</view></block>
-  </view>
-  <view class="section-card">
-   <view class="section-heading"><view><view class="section-name">我的奖励墙</view></view></view>
+  <view wx:if="{{rewardExpanded}}" class="section-card">
    <view wx:if="{{championsLoading}}" class="section-state">荣誉记录加载中…</view>
    <view wx:elif="{{championsError}}" class="section-state error-state" bindtap="retryChampions">{{championsError}}，点击重试</view>
    <block wx:else><view wx:for="{{championPreview}}" wx:key="id" class="detail-row" hover-class="control-pressed" data-id="{{item.id}}" bindtap="openChampion"><view class="honor-star {{item.place===2?'honor-silver':''}}">🏆</view><view class="row-content"><view class="row-title">{{item.trophy||'冠军荣誉'}}</view><view class="row-subtitle">{{item.eventName}}{{item.date?' · '+item.date:''}}</view></view><text class="row-chevron">›</text></view><view wx:if="{{!champions.length}}" class="section-state">获得的比赛奖杯会显示在这里。</view><view wx:if="{{champions.length>3||championNextOffset}}" class="expand-link" bindtap="toggleChampions">{{showAllChampions?'收起':'展开荣誉'}} {{showAllChampions?'⌃':'⌄'}}</view><view wx:if="{{showAllChampions&&championNextOffset}}" class="expand-link" bindtap="loadMoreChampions">加载更多奖杯</view></block>
+  </view>
+  <view class="section-card settings-list">
+   <block wx:if="{{isSuperAdmin}}">
+    <view class="settings-row" hover-class="control-pressed" bindtap="toggleAdmin">
+     <text>管理工作台</text><text class="row-chevron">{{adminExpanded?'⌃':'⌄'}}</text>
+    </view>
+    <view wx:if="{{adminExpanded}}" class="admin-panel">
+     <navigator url="/pages/check-in/index?manage=1" class="admin-code-link" hover-class="control-pressed">今日门店签到码 <text>›</text></navigator>
+     <navigator url="/pages/admin-members/index?mode=directory" class="admin-code-link" hover-class="control-pressed">
+      Club成员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
+     </navigator>
+     <navigator url="/pages/admin-venues/index" class="admin-code-link" hover-class="control-pressed">场地管理 <text>›</text></navigator>
+     <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
+     <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" binderror="onAdminCodeImageError" show-menu-by-longpress />
+     <view wx:if="{{adminCode}}" class="code-note">{{adminCodeDay}} 当日有效 · 北京时间零点更新</view>
+     <view wx:elif="{{adminCodeError}}" class="code-note">{{adminCodeError}} <button class="retry-code" bindtap="loadAdminCode">重试</button></view>
+     <view class="admin-grid">
+      <view class="admin-tile" hover-class="control-pressed" bindtap="openActivityCreate">创建活动 <text>›</text></view>
+      <view class="admin-tile" hover-class="control-pressed" bindtap="openChampionAdmin">赛果与奖杯管理 <text>›</text></view>
+      <view class="admin-tile" hover-class="control-pressed" bindtap="openAdmin">精彩手牌管理 <text>›</text></view>
+      <view class="admin-tile" hover-class="control-pressed" bindtap="openRecapAdmin">往期活动回顾 <text>›</text></view>
+      <navigator url="/pages/member-recaps/index?preview=1" class="admin-tile" hover-class="control-pressed">季度／年度回顾预览 <text>›</text></navigator>
+      <navigator url="/pages/admin-members/index" class="admin-tile" hover-class="control-pressed">指派管理员 <text>›</text></navigator>
+     </view>
+    </view>
+   </block>
+   <navigator url="/pages/participation/index" class="settings-row" hover-class="control-pressed">
+    <text>活动记录</text><text class="row-chevron">›</text>
+   </navigator>
+   <navigator url="/pages/participation/index?tab=applied" class="settings-row" hover-class="control-pressed">
+    <text>已报名 · 待签到</text><text class="row-chevron">›</text>
+   </navigator>
+   <navigator url="/pages/venue-orders/index" class="settings-row" hover-class="control-pressed">
+    <text>我的场地预约</text><text class="row-chevron">›</text>
+   </navigator>
   </view>
 
   <view class="section-card account-actions">

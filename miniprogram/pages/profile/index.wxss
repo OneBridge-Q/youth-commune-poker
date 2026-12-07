@@ -64,19 +64,29 @@ button.button-hover,.control-pressed,.score-rules-pressed { transform:translateY
 .shortcut { flex:1; min-width:0; padding:20rpx; }
 .shortcut-icon { width:60rpx; height:60rpx; border-radius:18rpx; line-height:60rpx; text-align:center; font-size:36rpx; font-weight:800; flex:none; }
 .hands-icon { background:#EEE9FC; color:#614A96; }
-.participation-icon { background:#E8F1FA; color:#2D628D; }
+.reward-icon { background:#FFF2DC; }
 .shortcut-title { margin-top:12rpx; font-size:29rpx; font-weight:800; }
 .shortcut-title text { float:right; color:#9A5D6B; }
 .section-card,.discover-card { padding:22rpx; }
-.participation-link,.section-heading,.detail-row { display:flex; align-items:center; }
-.participation-link { gap:14rpx; }
-.participation-link .section-name { flex:1; }
-.section-heading { justify-content:space-between; gap:12rpx; }
 .section-name { font-size:31rpx; font-weight:800; line-height:1.45; }
-.section-link,.expand-link { color:#8C2C40; font-size:25rpx; font-weight:700; flex:none; }
+.expand-link { color:#8C2C40; font-size:25rpx; font-weight:700; }
+.detail-row { display:flex; align-items:center; }
+.settings-list { padding:0 22rpx; }
+.settings-row {
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ min-height:86rpx;
+ padding:8rpx 4rpx;
+ box-sizing:border-box;
+ border-bottom:2rpx solid #F1EBE8;
+ font-size:28rpx;
+ font-weight:700;
+}
+.settings-row:last-child { border-bottom:0; }
+.admin-panel { padding:0 8rpx 18rpx; border-bottom:2rpx solid #F1EBE8; }
 .detail-row { padding:18rpx 0; border-bottom:2rpx solid #F1EBE8; gap:14rpx; }
 .detail-row:last-child { border-bottom:0; }
-.row-mark { width:12rpx; height:34rpx; border-radius:10rpx; background:#C36B7E; flex:none; }
 .row-content { flex:1; min-width:0; }
 .row-title { font-size:28rpx; font-weight:700; line-height:1.45; word-break:break-all; }
 .row-subtitle,.section-state,.code-note,.shortcut-note { color:#6D5B62; font-size:24rpx; line-height:1.55; }
@@ -86,8 +96,6 @@ button.button-hover,.control-pressed,.score-rules-pressed { transform:translateY
 .honor-star { width:60rpx; height:60rpx; flex:none; background:#FFF2DC; border-radius:16rpx; line-height:60rpx; text-align:center; font-size:32rpx; }
 .honor-silver { background:#EDF1F5; }
 .expand-link { padding-top:16rpx; text-align:center; }
-.admin-card { background:#FFF8F2; border-color:#F0E1D4; }
-.admin-heading { min-height:50rpx; }
 .admin-code-link,.admin-tile {
  box-sizing:border-box;
  display:flex;
