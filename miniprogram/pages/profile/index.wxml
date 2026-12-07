@@ -42,10 +42,6 @@
    <view class="section-name">活动记录</view>
    <text class="row-chevron">›</text>
   </navigator>
-  <navigator url="/pages/venue-orders/index" class="section-card participation-link" hover-class="control-pressed">
-   <view class="section-name">我的场地预约</view>
-   <text class="row-chevron">›</text>
-  </navigator>
   <view wx:if="{{isAdmin}}" class="section-card admin-card">
    <view class="section-heading admin-heading" hover-class="control-pressed" bindtap="toggleAdmin">
     <view class="section-name">管理工作台</view>
@@ -55,7 +51,6 @@
    <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory" class="admin-code-link" hover-class="control-pressed">
     Club成员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
    </navigator>
-   <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-venues/index" class="admin-code-link" hover-class="control-pressed">场地管理 <text>›</text></navigator>
    <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
    <block wx:if="{{adminExpanded}}">
     <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" binderror="onAdminCodeImageError" show-menu-by-longpress />
