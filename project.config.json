@@ -5,6 +5,8 @@
   "appid": "wxf108b994bb81e185",
   "setting": {
     "es6": true,
-    "minified": true
+    "minified": true,
+    "swc": false,
+    "disableSWC": true
   }
 }
