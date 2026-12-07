@@ -4,10 +4,10 @@ const COLLECTION = 'venue_bookings';
 const DAY_MS = 86400000;
 const ZONE = 8 * 3600000;
 const SPACES = [
- { id: 'guandan', title: '掼蛋场地', description: '四人牌桌，适合朋友组局。' },
+ { id: 'guandan', capacity: 3, title: '掼蛋场地', description: '四人牌桌，适合朋友组局。' },
  { id: 'holdem', title: '德州场地', description: '适合朋友练习策略与交流，仅供无赌注娱乐。' },
- { id: 'boardgames', title: '桌游场地', description: '长桌空间，适合多人桌游。' },
- { id: 'tea', title: '聊天茶室', description: '适合品茶、聊天和小组交流。' }
+ { id: 'boardgames', capacity: 1, title: '桌游场地', description: '长桌空间，适合多人桌游。' },
+ { id: 'tea', capacity: 1, title: '聊天茶室', description: '适合品茶、聊天和小组交流。' }
 ];
 
 const ACTIVE_SPACES = SPACES.filter(space => space.id !== 'holdem');
@@ -29,6 +29,25 @@ function validDate(date) {
 }
 function overlap(a, b) {
  return a.start < b.end && b.start < a.end;
+}
+function remainingCapacity(slot, held, capacity) {
+ const changes = [];
+ for (const booking of held) {
+  if (!overlap(slot, booking)) continue;
+  changes.push(
+   [minutes(slot.start > booking.start ? slot.start : booking.start), 1],
+   [minutes(slot.end < booking.end ? slot.end : booking.end), -1]
+  );
+ }
+ // At the same minute, an ending booking frees capacity before a new one begins.
+ changes.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+ let occupied = 0;
+ let peak = 0;
+ for (const [, change] of changes) {
+  occupied += change;
+  peak = Math.max(peak, occupied);
+ }
+ return Math.max(0, capacity - peak);
 }
 function text(value, max) {
  if (typeof value !== 'string' || value.trim().length > max) throw Error('INVALID_SETTINGS');
@@ -105,10 +124,11 @@ function createService(cloud, findMember, appId, now = Date.now) {
    const calendar = await get(db, 'day_' + venueId + '_' + date);
    const [detail] = await present(cloud, [config]);
    const { coverFileID, ...publicDetail } = detail;
-   return { venue: publicDetail, today, lastDay, slots: config.slots.map(slot => ({
-    ...slot, available: config.state === 'published' && startAt(date, slot.start) > now() &&
-     !(calendar?.slots || []).some(held => overlap(slot, held))
-   })) };
+   return { venue: publicDetail, today, lastDay, slots: config.slots.map(slot => {
+    const open = config.state === 'published' && startAt(date, slot.start) > now();
+    const remaining = open ? remainingCapacity(slot, calendar?.slots || [], space.capacity) : 0;
+    return { ...slot, remaining, available: remaining > 0 };
+   }) };
   }
   const member = await findMember(db, OPENID);
   if (!member || (member.status && member.status !== 'active')) throw Error('REGISTER_REQUIRED');
@@ -143,7 +163,7 @@ function createService(cloud, findMember, appId, now = Date.now) {
     if (!slot || startAt(date, slot.start) <= now()) throw Error('SLOT_UNAVAILABLE');
     const calendar = await get(tx, calendarId);
     const held = calendar?.slots || [];
-    if (held.some(item => overlap(slot, item))) throw Error('SLOT_UNAVAILABLE');
+    if (!remainingCapacity(slot, held, space.capacity)) throw Error('SLOT_UNAVAILABLE');
     const order = { kind: 'order', bookingId, venueId, venueTitle: space.title, date, start, end, priceCents,
      status: 'booked', memberId: member._id, nickname: member.nickname || 'Club成员', createdAt: new Date(now()) };
     await put(tx, calendarId, { kind: 'day', slots: held.concat({ ...slot, bookingId }) });

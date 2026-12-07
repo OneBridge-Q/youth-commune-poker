@@ -59,7 +59,7 @@ const admin = user('root');
 const alice = user('alice');
 const bob = user('bob');
 const guest = user('guest');
-const venueId = 'guandan';
+const venueId = 'tea';
 const priceCents = 6800;
 const slot = { start: '19:00', end: '21:00' };
 const settings = { action: 'save', venueId, state: 'published', priceCents, slots: [slot],
@@ -70,6 +70,7 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
  const listing = await guest({ action: 'list' });
  assert.deepEqual(listing.venues.map(venue => venue.id), ['guandan', 'boardgames', 'tea']);
  await assert.rejects(guest({ action: 'detail', venueId: 'holdem', date: '2026-12-10' }), /INVALID_DATE_OR_VENUE/);
+ assert.deepEqual(listing.venues.map(venue => venue.capacity), [3, 1, 1]);
  assert(listing.venues.every(venue => venue.state === 'preview'));
  await assert.rejects(alice(settings), /FORBIDDEN/);
  await assert.rejects(admin({ ...settings, priceCents: 0 }), /PRICE_AND_SLOTS_REQUIRED/);
@@ -102,6 +103,35 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
  await admin({ ...settings, state: 'hidden' });
  assert.equal((await guest({ action: 'list' })).venues.length, 2);
  await assert.rejects(guest({ action: 'detail', venueId, date: today }), /VENUE_HIDDEN/);
+ const guandan = { ...settings, venueId: 'guandan' };
+ await admin(guandan);
+ const tableBooking = { ...request, venueId: 'guandan' };
+ const attempts = await Promise.allSettled(Array.from({ length: 4 }, (_, i) =>
+  alice({ ...tableBooking, requestId: 'guandanbook000' + i })
+ ));
+ assert.deepEqual(attempts.map(result => result.status), ['fulfilled', 'fulfilled', 'fulfilled', 'rejected']);
+ assert.match(attempts[3].reason.message, /SLOT_UNAVAILABLE/);
+ const guandanDetail = () => guest({ action: 'detail', venueId: 'guandan', date: today });
+ assert.equal((await guandanDetail()).slots[0].remaining, 0);
+ await alice({ action: 'cancel', bookingId: attempts[0].value.booking.bookingId });
+ assert.equal((await guandanDetail()).slots[0].remaining, 1);
+
+ const nextDay = '2026-12-09';
+ const early = { start: '19:00', end: '20:00' };
+ const late = { start: '20:00', end: '21:00' };
+ await admin({ ...guandan, slots: [early, late] });
+ for (const [i, times] of [early, early, late, late].entries()) {
+  await alice({ ...tableBooking, ...times, date: nextDay, requestId: 'guandanedge000' + i });
+ }
+ await admin(guandan);
+ assert.equal((await guest({ action: 'detail', venueId: 'guandan', date: nextDay })).slots[0].remaining, 1);
+ await bob({ ...tableBooking, date: nextDay, requestId: 'guandanlong001' });
+ await assert.rejects(bob({ ...tableBooking, date: nextDay, requestId: 'guandanlong002' }), /SLOT_UNAVAILABLE/);
+
+ await admin({ ...settings, venueId: 'boardgames' });
+ const boardgame = { ...request, venueId: 'boardgames', requestId: 'boardgamebook001' };
+ await alice(boardgame);
+ await assert.rejects(bob(boardgame), /SLOT_UNAVAILABLE/);
  console.log('Venue booking, conflicts, authorization, settings, and payment records passed');
 })().catch(error => {
  console.error(error);

@@ -20,7 +20,7 @@
    </picker>
    <view wx:if="{{loading}}" class="venue-note">正在查询可用时段…</view>
    <button wx:for="{{slots}}" wx:key="start" class="venue-button slot" disabled="{{busy||!item.available}}" data-index="{{index}}" bindtap="book">
-    {{item.start}}–{{item.end}}　{{item.available?'预约':'不可预约'}}
+    {{item.start}}–{{item.end}}　{{item.available?'预约':'不可预约'}}<text wx:if="{{item.available&&item.remaining>0}}"> · 剩余 {{item.remaining}}</text>
    </button>
    <view class="venue-note">预约成功后到店支付场地使用费。</view>
   </view>
