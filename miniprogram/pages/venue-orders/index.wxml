@@ -1,0 +1,20 @@
+<view class="venue-page">
+ <view class="venue-title">{{admin?'场地预约管理':'我的场地预约'}}</view>
+ <picker wx:if="{{admin}}" mode="date" value="{{date}}" bindchange="changeDate"><view class="venue-date">{{date}}　更换日期 ›</view></picker>
+ <view wx:if="{{error}}" class="venue-panel">{{error}}
+  <navigator wx:if="{{needsRegister}}" class="venue-link" url="/pages/register/index">加入红圈</navigator>
+  <button wx:else size="mini" bindtap="retry">重试</button>
+ </view>
+ <view wx:for="{{orders}}" wx:key="bookingId" class="venue-panel">
+  <view class="venue-top"><text class="venue-name">{{item.venueTitle}}</text><text class="venue-price">¥{{item.amount}}</text></view>
+  <view class="venue-note">{{item.date}}　{{item.start}}–{{item.end}}</view>
+  <view class="venue-note">{{item.statusLabel}}<text wx:if="{{admin}}"> · {{item.nickname}}</text></view>
+  <view wx:if="{{item.status==='booked'&&(admin||item.canCancel)}}" class="venue-actions">
+   <button wx:if="{{admin}}" size="mini" data-id="{{item.bookingId}}" data-paid="{{true}}" disabled="{{busy}}" bindtap="updateOrder">标记已收款</button>
+   <button size="mini" data-id="{{item.bookingId}}" disabled="{{busy}}" bindtap="updateOrder">取消预约</button>
+  </view>
+ </view>
+ <view wx:if="{{loading}}" class="venue-note">正在加载预约…</view>
+ <view wx:elif="{{!error&&!orders.length}}" class="venue-panel">暂无预约</view>
+ <button wx:if="{{nextOffset!==null&&!error}}" class="venue-button" disabled="{{loading}}" bindtap="more">加载更多</button>
+</view>

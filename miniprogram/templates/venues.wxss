@@ -1,0 +1,24 @@
+page{background:#f8f5f0;color:#272821}
+.venue-page{padding:30rpx 24rpx 52rpx}
+.venue-top{display:flex;align-items:center;justify-content:space-between;gap:18rpx}
+.venue-title{font-size:44rpx;font-weight:750;line-height:1.3}
+.venue-link{color:#8e3140;font-size:26rpx;flex-shrink:0}
+.venue-card,.venue-panel{margin-top:24rpx;overflow:hidden;border:2rpx solid #e9e0d6;border-radius:24rpx;background:#fffdf9}
+.venue-card-body,.venue-panel{padding:24rpx}
+.venue-cover{width:100%;height:350rpx;display:block;background:#ebdfd0}
+.venue-placeholder{display:flex;align-items:center;justify-content:center;height:205rpx;color:#775f50;font-size:34rpx;font-weight:660}
+.venue-name{font-size:32rpx;font-weight:700}
+.venue-price{color:#8e3140;font-size:26rpx;flex-shrink:0}
+.venue-note,.venue-rules{display:block;margin-top:12rpx;color:#736659;font-size:26rpx;line-height:1.65}
+.venue-rules{white-space:pre-wrap;overflow-wrap:anywhere}
+.venue-date,.venue-input{background:#f5eee7;color:#41372e;padding:18rpx;border-radius:14rpx;margin-top:12rpx;font-size:28rpx;box-sizing:border-box;min-height:76rpx}
+.venue-textarea{width:100%;height:145rpx}
+.venue-button{margin-top:16rpx;background:#f3e8df;color:#683a35;font-size:28rpx}
+.venue-button::after{border:0}
+.venue-button.primary{background:#8e3140;color:#fff}
+.venue-button[disabled]{opacity:.55}
+.venue-actions{display:flex;gap:12rpx;margin-top:14rpx}
+.venue-actions button{margin:0}
+.field-label{margin-top:24rpx;font-weight:650;font-size:27rpx}
+.admin-cover{height:245rpx;border-radius:15rpx;margin-top:18rpx}
+.venue-error{margin-top:16rpx;color:#a02836;font-size:26rpx}

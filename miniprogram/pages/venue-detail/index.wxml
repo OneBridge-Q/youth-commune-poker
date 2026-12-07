@@ -1,0 +1,29 @@
+<view class="venue-page">
+ <view wx:if="{{error}}" class="venue-panel" bindtap="load">{{error}} 点击重试</view>
+ <view wx:elif="{{!venue}}" class="venue-panel">正在加载场地…</view>
+ <block wx:else>
+  <view class="venue-card">
+   <image wx:if="{{venue.coverUrl}}" class="venue-cover" src="{{venue.coverUrl}}" mode="aspectFill"/>
+   <view class="venue-card-body">
+    <view class="venue-title">{{venue.title}}</view>
+    <view class="venue-note">{{venue.description}}</view>
+   </view>
+  </view>
+  <view class="venue-panel">
+   <view class="venue-name">使用规则</view>
+   <text class="venue-rules">{{venue.rules||'使用规则待管理员补充。'}}</text>
+  </view>
+  <view wx:if="{{venue.state==='published'}}" class="venue-panel">
+   <view class="venue-top"><view class="venue-name">预约时段</view><text class="venue-price">¥{{amount}} / 时段</text></view>
+   <picker mode="date" value="{{date}}" start="{{today}}" end="{{lastDay}}" disabled="{{busy}}" bindchange="changeDate">
+    <view class="venue-date">{{date}}　更换日期 ›</view>
+   </picker>
+   <view wx:if="{{loading}}" class="venue-note">正在查询可用时段…</view>
+   <button wx:for="{{slots}}" wx:key="start" class="venue-button slot" disabled="{{busy||!item.available}}" data-index="{{index}}" bindtap="book">
+    {{item.start}}–{{item.end}}　{{item.available?'预约':'不可预约'}}
+   </button>
+   <view class="venue-note">预约成功后到店支付场地使用费。</view>
+  </view>
+  <view wx:else class="venue-panel">暂未开放预约</view>
+ </block>
+</view>

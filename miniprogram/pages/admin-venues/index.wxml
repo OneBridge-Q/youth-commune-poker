@@ -1,0 +1,32 @@
+<view class="venue-page">
+ <block wx:if="{{!edit}}">
+  <view class="venue-top">
+   <view class="venue-title">场地管理</view>
+   <navigator class="venue-link" url="/pages/venue-orders/index?manage=1">预约管理 ›</navigator>
+  </view>
+  <view wx:if="{{loading}}" class="venue-panel">正在加载场地…</view>
+  <view wx:if="{{error}}" class="venue-panel" bindtap="load">{{error}} 点击重试</view>
+  <view wx:for="{{venues}}" wx:key="id" class="venue-panel venue-top" bindtap="editVenue" data-index="{{index}}">
+   <text class="venue-name">{{item.title}}</text><text class="venue-link">{{item.stateLabel}} · 编辑 ›</text>
+  </view>
+ </block>
+ <view wx:else class="venue-panel">
+  <view class="venue-top"><view class="venue-title">{{edit.title}}</view><view class="venue-link" bindtap="backToList">返回列表</view></view>
+  <image wx:if="{{edit.localCover||edit.coverUrl}}" class="venue-cover admin-cover" src="{{edit.localCover||edit.coverUrl}}" mode="aspectFill"/>
+  <button class="venue-button" disabled="{{busy}}" bindtap="chooseCover">选择封面</button>
+  <view class="field-label">上架状态</view>
+  <picker range="{{labels}}" value="{{edit.stateIndex}}" bindchange="changeState" disabled="{{busy}}">
+   <view class="venue-input">{{labels[edit.stateIndex]}} ›</view>
+  </picker>
+  <view class="field-label">每时段价格（元）</view>
+  <input class="venue-input" type="digit" data-field="priceText" value="{{edit.priceText}}" bindinput="input" disabled="{{busy}}" placeholder="例如 68"/>
+  <view class="field-label">每日可预约时段</view>
+  <textarea class="venue-input venue-textarea" data-field="slotText" value="{{edit.slotText}}" bindinput="input" disabled="{{busy}}" maxlength="400" placeholder="每行一个，例如 19:00-21:00"/>
+  <view class="field-label">场地介绍</view>
+  <textarea class="venue-input venue-textarea" data-field="description" value="{{edit.description}}" bindinput="input" disabled="{{busy}}" maxlength="600"/>
+  <view class="field-label">使用规则</view>
+  <textarea class="venue-input venue-textarea" data-field="rules" value="{{edit.rules}}" bindinput="input" disabled="{{busy}}" maxlength="1800" placeholder="使用规则待管理员补充。"/>
+  <view wx:if="{{error}}" class="venue-error">{{error}}</view>
+  <button class="venue-button primary" disabled="{{busy}}" loading="{{busy}}" bindtap="save">保存场地</button>
+ </view>
+</view>

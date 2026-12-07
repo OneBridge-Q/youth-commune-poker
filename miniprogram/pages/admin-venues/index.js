@@ -1,0 +1,79 @@
+const { call, message, price } = require('../../utils/venues');
+const states = ['preview', 'published', 'hidden'];
+
+Page({
+ data: { venues: [], labels: ['展示中 · 暂不预约', '已上架', '已下架'], loading: true, busy: false, error: '', edit: null },
+ onShow() { if (!this.data.edit) this.load(); },
+ async load() {
+  this.setData({ loading: true, error: '' });
+  try {
+   const { venues } = await call('adminList');
+   this.setData({ venues: venues.map(item => ({ ...item, stateLabel: this.data.labels[states.indexOf(item.state)] })) });
+  } catch (error) {
+   this.setData({ error: message(error) });
+  } finally {
+   this.setData({ loading: false });
+  }
+ },
+ editVenue(event) {
+  const venue = this.data.venues[event.currentTarget.dataset.index];
+  this.setData({ edit: { ...venue, priceText: venue.priceCents ? price(venue.priceCents) : '',
+   slotText: venue.slots.map(slot => slot.start + '-' + slot.end).join('\n'),
+   stateIndex: states.indexOf(venue.state), localCover: '' }, error: '' });
+ },
+ backToList() { if (!this.data.busy) this.setData({ edit: null, error: '' }); },
+ changeState(event) { this.setData({ 'edit.stateIndex': Number(event.detail.value) }); },
+ input(event) {
+  this.setData({ ['edit.' + event.currentTarget.dataset.field]: event.detail.value });
+ },
+ async chooseCover() {
+  if (this.data.busy) return;
+  try {
+   const { tempFiles } = await wx.chooseMedia({ count: 1, mediaType: ['image'], sourceType: ['album', 'camera'], sizeType: ['compressed'] });
+   const file = tempFiles?.[0];
+   if (!file) return;
+   if (file.size > 4 * 1024 * 1024) {
+    this.setData({ error: '请选择小于 4 MB 的场地照片。' });
+    return;
+   }
+   this.setData({ 'edit.localCover': file.tempFilePath, error: '' });
+  } catch (error) {
+   if (!/cancel/i.test(error.errMsg || '')) this.setData({ error: '无法选择照片，请检查微信权限。' });
+  }
+ },
+ async save() {
+  if (this.data.busy) return;
+  const edit = this.data.edit;
+  const amount = edit.priceText.trim();
+  if (amount && !/^\d+(?:\.\d{1,2})?$/.test(amount)) {
+   this.setData({ error: '请输入有效价格，最多保留两位小数。' });
+   return;
+  }
+  const slots = edit.slotText.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+   const [start, end, extra] = line.split(/\s*[-–—~至]\s*/);
+   return extra === undefined ? { start, end } : {};
+  });
+  this.setData({ busy: true, error: '' });
+  try {
+   let coverFileID = edit.coverFileID;
+   if (edit.localCover) {
+    const match = edit.localCover.match(/\.(png|webp)(?:\?|$)/i);
+    const extension = match ? match[1].toLowerCase() : 'jpg';
+    const cloudPath = 'venue-covers/' + edit.id + '_' + Date.now() + '_' + Math.random().toString(36).slice(2) + '.' + extension;
+    const upload = await wx.cloud.uploadFile({ cloudPath, filePath: edit.localCover }).catch(() => { throw Error('COVER_UPLOAD_FAILED'); });
+    if (!upload.fileID) throw Error('COVER_UPLOAD_FAILED');
+    coverFileID = upload.fileID;
+    this.setData({ 'edit.coverFileID': coverFileID, 'edit.coverUrl': edit.localCover, 'edit.localCover': '' });
+   }
+   await call('save', { venueId: edit.id, state: states[edit.stateIndex], priceCents: Math.round(Number(amount) * 100),
+    slots, description: edit.description, rules: edit.rules, coverFileID });
+   this.setData({ edit: null });
+   wx.showToast({ title: '已保存' });
+   await this.load();
+  } catch (error) {
+   this.setData({ error: error.message === 'COVER_UPLOAD_FAILED' ? '封面上传失败，请检查云存储权限和网络后重试。' : message(error) });
+  } finally {
+   this.setData({ busy: false });
+  }
+ }
+});

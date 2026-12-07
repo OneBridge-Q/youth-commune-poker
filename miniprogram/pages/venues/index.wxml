@@ -1,0 +1,22 @@
+<view class="venue-page">
+ <view class="venue-top">
+  <view class="venue-title">场地预约</view>
+  <navigator class="venue-link" url="/pages/venue-orders/index">我的预约 ›</navigator>
+ </view>
+ <view wx:if="{{loading}}" class="venue-panel">正在加载场地…</view>
+ <view wx:elif="{{error}}" class="venue-panel" bindtap="load">{{error}} 点击重试</view>
+ <view wx:elif="{{!venues.length}}" class="venue-panel">暂无开放展示的场地</view>
+ <block wx:else>
+ <navigator wx:for="{{venues}}" wx:key="id" url="/pages/venue-detail/index?id={{item.id}}" class="venue-card">
+  <image wx:if="{{item.coverUrl}}" class="venue-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load/>
+  <view wx:else class="venue-cover venue-placeholder">{{item.title}}</view>
+  <view class="venue-card-body">
+   <view class="venue-top">
+    <text class="venue-name">{{item.title}}</text>
+    <text class="venue-price">{{item.state==='published'?'¥'+item.amount+' / 时段':'暂未开放预约'}}</text>
+   </view>
+   <view class="venue-note">{{item.description}}</view>
+  </view>
+ </navigator>
+ </block>
+</view>

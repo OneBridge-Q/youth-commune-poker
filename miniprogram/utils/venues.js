@@ -1,0 +1,41 @@
+function dateAt(days = 0) {
+ return new Date(Date.now() + (8 + 24 * days) * 3600000).toISOString().slice(0, 10);
+}
+
+async function call(action, data) {
+ const result = await wx.cloud.callFunction({ name: 'venueBooking', data: { ...data, action } });
+ if (!result.result) throw Error('EMPTY_RESPONSE');
+ return result.result;
+}
+
+function message(error) {
+ const detail = [error.errMsg, error.message].filter(Boolean).join(' ');
+ const messages = {
+  REGISTER_REQUIRED: '请先注册成为Club成员，再预约场地。',
+  FORBIDDEN: '当前账号没有操作权限。',
+  VENUE_HIDDEN: '该场地已下架。',
+  VENUE_UNAVAILABLE: '该场地暂未开放预约。',
+  PRICE_CHANGED: '价格已更新，请重新确认后预约。',
+  SLOT_UNAVAILABLE: '该时段已被预约或已开始，请重新选择。',
+  INVALID_DATE_OR_VENUE: '请选择有效场地和日期。',
+  INVALID_SETTINGS: '请检查价格、时段及图片格式。',
+  INVALID_SLOTS: '时段请按 19:00-21:00 填写，每行一个，时段不能重叠。',
+  PRICE_AND_SLOTS_REQUIRED: '上架前请填写大于零的价格及至少一个可预约时段。',
+  ORDER_CLOSED: '该预约的状态已变化，请刷新查看。'
+ };
+ return messages[Object.keys(messages).find(code => detail.includes(code))] ||
+  (/-502005|collection not exists/i.test(detail) ? '场地数据库尚未初始化，请联系管理员。' : '操作失败，请重试。');
+}
+
+function price(cents) {
+ return (cents / 100).toFixed(2).replace(/\.00$/, '');
+}
+
+function orderView(order) {
+ const status = { booked: '已预约 · 到店支付', paid: '已收款', cancelled: '已取消' };
+ const future = Date.parse(order.date + 'T' + order.start + ':00+08:00') > Date.now();
+ return { ...order, amount: price(order.priceCents), statusLabel: status[order.status],
+  canCancel: future && order.status === 'booked' };
+}
+
+module.exports = { call, dateAt, message, price, orderView };
