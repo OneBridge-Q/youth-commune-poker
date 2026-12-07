@@ -68,7 +68,8 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
 
 (async () => {
  const listing = await guest({ action: 'list' });
- assert.deepEqual(listing.venues.map(venue => venue.id), ['guandan', 'holdem', 'boardgames', 'tea']);
+ assert.deepEqual(listing.venues.map(venue => venue.id), ['guandan', 'boardgames', 'tea']);
+ await assert.rejects(guest({ action: 'detail', venueId: 'holdem', date: '2026-12-10' }), /INVALID_DATE_OR_VENUE/);
  assert(listing.venues.every(venue => venue.state === 'preview'));
  await assert.rejects(alice(settings), /FORBIDDEN/);
  await assert.rejects(admin({ ...settings, priceCents: 0 }), /PRICE_AND_SLOTS_REQUIRED/);
@@ -99,7 +100,7 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
  await assert.rejects(bob({ action: 'cancel', bookingId: booked.bookingId }), /ORDER_CLOSED/);
  assert.equal((await bob({ action: 'mine' })).orders[0].status, 'paid');
  await admin({ ...settings, state: 'hidden' });
- assert.equal((await guest({ action: 'list' })).venues.length, 3);
+ assert.equal((await guest({ action: 'list' })).venues.length, 2);
  await assert.rejects(guest({ action: 'detail', venueId, date: today }), /VENUE_HIDDEN/);
  console.log('Venue booking, conflicts, authorization, settings, and payment records passed');
 })().catch(error => {

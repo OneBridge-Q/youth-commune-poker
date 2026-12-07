@@ -4,7 +4,6 @@ function dateAt(days = 0) {
 
 const defaultCovers = {
  guandan: '/assets/venues/guandan.jpg',
- holdem: '/assets/venues/holdem.jpg',
  boardgames: '/assets/venues/boardgames.jpg',
  tea: '/assets/venues/tea.jpg'
 };
@@ -14,10 +13,11 @@ function withCover(venue) {
 }
 
 async function call(action, data) {
+ if (data?.venueId === 'holdem') throw Error('VENUE_HIDDEN');
  const result = await wx.cloud.callFunction({ name: 'venueBooking', data: { ...data, action } });
  if (!result.result || (action === 'list' && !Array.isArray(result.result.venues))) throw Error('VENUE_RESPONSE_INVALID');
  const payload = result.result;
- if (payload.venues) payload.venues = payload.venues.map(withCover);
+ if (payload.venues) payload.venues = payload.venues.filter(venue => venue.id !== 'holdem').map(withCover);
  if (payload.venue) payload.venue = withCover(payload.venue);
  return payload;
 }

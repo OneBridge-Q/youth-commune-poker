@@ -10,6 +10,8 @@ const SPACES = [
  { id: 'tea', title: '聊天茶室', description: '适合品茶、聊天和小组交流。' }
 ];
 
+const ACTIVE_SPACES = SPACES.filter(space => space.id !== 'holdem');
+
 function dateAt(time) {
  return new Date(time + ZONE).toISOString().slice(0, 10);
 }
@@ -89,10 +91,10 @@ function createService(cloud, findMember, appId, now = Date.now) {
   const { action, date, venueId } = event;
   const today = dateAt(now());
   const lastDay = dateAt(now() + 29 * DAY_MS);
-  const space = SPACES.find(item => item.id === venueId);
+  const space = ACTIVE_SPACES.find(item => item.id === venueId);
   if (action === 'list') {
    const result = await db.collection(COLLECTION).where({ kind: 'venue' }).limit(SPACES.length).get();
-   const spaces = SPACES.map(item => venue(item, result.data.find(config => config.venueId === item.id)));
+   const spaces = ACTIVE_SPACES.map(item => venue(item, result.data.find(config => config.venueId === item.id)));
    return { venues: (await present(cloud, spaces.filter(item => item.state !== 'hidden')))
     .map(({ coverFileID, rules, slots, ...item }) => item) };
   }
@@ -113,7 +115,7 @@ function createService(cloud, findMember, appId, now = Date.now) {
   const admin = member.role === 'superadmin';
   if (['adminList', 'save', 'adminOrders', 'markPaid', 'adminCancel'].includes(action) && !admin) throw Error('FORBIDDEN');
   if (action === 'adminList') {
-   return { venues: await present(cloud, await Promise.all(SPACES.map(async item =>
+   return { venues: await present(cloud, await Promise.all(ACTIVE_SPACES.map(async item =>
     venue(item, await get(db, 'venue_' + item.id))))) };
   }
   if (action === 'save') {
