@@ -2,10 +2,24 @@ function dateAt(days = 0) {
  return new Date(Date.now() + (8 + 24 * days) * 3600000).toISOString().slice(0, 10);
 }
 
+const defaultCovers = {
+ guandan: '/assets/venues/guandan.jpg',
+ holdem: '/assets/venues/holdem.jpg',
+ boardgames: '/assets/venues/boardgames.jpg',
+ tea: '/assets/venues/tea.jpg'
+};
+
+function withCover(venue) {
+ return { ...venue, coverUrl: venue.coverUrl || defaultCovers[venue.id] || '' };
+}
+
 async function call(action, data) {
  const result = await wx.cloud.callFunction({ name: 'venueBooking', data: { ...data, action } });
  if (!result.result) throw Error('EMPTY_RESPONSE');
- return result.result;
+ const payload = result.result;
+ if (payload.venues) payload.venues = payload.venues.map(withCover);
+ if (payload.venue) payload.venue = withCover(payload.venue);
+ return payload;
 }
 
 function message(error) {
