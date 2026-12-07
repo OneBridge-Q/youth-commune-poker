@@ -4,18 +4,26 @@
    <view class="venue-title">场地管理</view>
    <navigator class="venue-link" url="/pages/venue-orders/index?manage=1">预约管理 ›</navigator>
   </view>
+  <button wx:if="{{canManage}}" class="venue-button primary" bindtap="newVenue" disabled="{{busy}}">新增场地</button>
   <view wx:if="{{notificationTemplateId}}" class="venue-panel">
    <button class="venue-button" bindtap="subscribeBookingNotifications" disabled="{{subscribing}}" loading="{{subscribing}}">订阅新预约微信通知</button>
    <view class="venue-note">如果使用一次性订阅模板，每次授权可接收一条通知。</view>
   </view>
   <view wx:if="{{loading}}" class="venue-panel">正在加载场地…</view>
   <view wx:if="{{error}}" class="venue-panel" bindtap="load">{{error}} 点击重试</view>
+  <view wx:if="{{canManage&&!venues.length}}" class="venue-panel">暂无场地</view>
   <view wx:for="{{venues}}" wx:key="id" class="venue-panel venue-top" bindtap="editVenue" data-index="{{index}}">
    <text class="venue-name">{{item.title}}</text><text class="venue-link">{{item.stateLabel}} · 编辑 ›</text>
   </view>
  </block>
  <view wx:else class="venue-panel">
-  <view class="venue-top"><view class="venue-title">{{edit.title}}</view><view class="venue-link" bindtap="backToList">返回列表</view></view>
+  <view class="venue-top"><view class="venue-title">{{edit.creating?'新增场地':edit.title}}</view><view class="venue-link" bindtap="backToList">返回列表</view></view>
+  <block wx:if="{{edit.creating}}">
+   <view class="field-label">场地名称</view>
+   <input class="venue-input" data-field="title" value="{{edit.title}}" bindinput="input" disabled="{{busy}}" maxlength="40" placeholder="例如 多功能活动室"/>
+   <view class="field-label">同时可预约数量</view>
+   <input class="venue-input" type="number" data-field="capacityText" value="{{edit.capacityText}}" bindinput="input" disabled="{{busy}}" maxlength="3"/>
+  </block>
   <image wx:if="{{edit.localCover||edit.coverUrl}}" class="venue-cover admin-cover" src="{{edit.localCover||edit.coverUrl}}" mode="aspectFill"/>
   <button class="venue-button" disabled="{{busy}}" bindtap="chooseCover">选择封面</button>
   <view class="field-label">上架状态</view>
@@ -32,5 +40,6 @@
   <textarea class="venue-input venue-textarea" data-field="rules" value="{{edit.rules}}" bindinput="input" disabled="{{busy}}" maxlength="1800" placeholder="使用规则待管理员补充。"/>
   <view wx:if="{{error}}" class="venue-error">{{error}}</view>
   <button class="venue-button primary" disabled="{{busy}}" loading="{{busy}}" bindtap="save">保存场地</button>
+  <button wx:if="{{!edit.creating}}" class="venue-button delete-venue" disabled="{{busy}}" bindtap="deleteVenue">删除场地</button>
  </view>
 </view>

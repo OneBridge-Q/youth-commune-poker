@@ -44,6 +44,8 @@ function message(error) {
   PRICE_CHANGED: '价格已更新，请重新确认后预约。',
   SLOT_UNAVAILABLE: '该时段已被预约或已开始，请重新选择。',
   INVALID_DATE_OR_VENUE: '请选择有效场地和日期。',
+  INVALID_VENUE_TITLE: '请输入 1–40 字的场地名称。',
+  INVALID_VENUE_CAPACITY: '同时可预约数量须为 1–100 的整数。',
   INVALID_SETTINGS: '请检查价格、时段及图片格式。',
   INVALID_SLOTS: '时段请按 19:00-21:00 填写，每行一个，时段不能重叠。',
   PRICE_AND_SLOTS_REQUIRED: '上架前请填写大于零的价格及至少一个可预约时段。',

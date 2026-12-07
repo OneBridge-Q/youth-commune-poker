@@ -154,6 +154,37 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
  assert.equal((await alice(boardgame)).booking.status, 'booked');
  notificationFailure = false;
  await assert.rejects(bob(boardgame), /SLOT_UNAVAILABLE/);
+ const customId = 'custom_activityroom00001';
+ const create = { ...settings, action: 'create', venueId: customId, title: '多功能活动室', capacity: 2 };
+ const remove = { action: 'delete', venueId: customId };
+ await assert.rejects(alice(create), /FORBIDDEN/);
+ await assert.rejects(alice(remove), /FORBIDDEN/);
+ await assert.rejects(admin({ ...create, title: '  ' }), /INVALID_VENUE_TITLE/);
+ await assert.rejects(admin({ ...create, capacity: 0 }), /INVALID_VENUE_CAPACITY/);
+ await admin(create);
+ await admin(create);
+ assert.equal((await guest({ action: 'list' })).venues.filter(item => item.id === customId).length, 1);
+ await admin({ ...settings, venueId: customId });
+ const customDetail = await guest({ action: 'detail', venueId: customId, date: today });
+ assert.equal(customDetail.venue.title, create.title);
+ assert.equal(customDetail.slots[0].remaining, 2);
+ const customRequest = { ...request, venueId: customId, requestId: 'custombook00001' };
+ const { booking: customBooking } = await alice(customRequest);
+ await admin(remove);
+ await admin(remove);
+ for (const [caller, action] of [[guest, 'list'], [admin, 'adminList']]) {
+  assert(!(await caller({ action })).venues.some(item => item.id === customId));
+ }
+ await assert.rejects(admin(create), /VENUE_HIDDEN/);
+ await assert.rejects(admin({ ...settings, venueId: customId }), /VENUE_HIDDEN/);
+ await assert.rejects(guest({ action: 'detail', venueId: customId, date: today }), /VENUE_HIDDEN/);
+ await assert.rejects(bob(customRequest), /VENUE_UNAVAILABLE/);
+ assert.equal((await alice(customRequest)).booking.bookingId, customBooking.bookingId);
+ assert((await alice({ action: 'mine' })).orders.some(order =>
+  order.bookingId === customBooking.bookingId && order.venueTitle === create.title));
+ await admin({ action: 'adminCancel', bookingId: customBooking.bookingId });
+ await admin({ action: 'delete', venueId: 'tea' });
+ assert(!(await guest({ action: 'list' })).venues.some(item => item.id === 'tea'));
  console.log('Venue booking, conflicts, authorization, settings, and payment records passed');
 })().catch(error => {
  console.error(error);

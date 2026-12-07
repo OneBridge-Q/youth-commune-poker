@@ -12,6 +12,29 @@ const SPACES = [
 ];
 
 const ACTIVE_SPACES = SPACES.filter(space => space.id !== 'holdem');
+const CUSTOM_VENUE_ID = /^custom_[a-z0-9]{16,48}$/;
+
+function resolveVenue(id, config) {
+ if (config?.deletedAt) return null;
+ const builtin = ACTIVE_SPACES.find(space => space.id === id);
+ if (builtin) return venue(builtin, config);
+ if (!CUSTOM_VENUE_ID.test(id) || config?.kind !== 'venue') return null;
+ const { title, capacity } = config;
+ return venue({ id, title, capacity }, config);
+}
+
+async function listVenues(db) {
+ const configs = new Map();
+ const pageSize = 50;
+ for (let offset = 0;; offset += pageSize) {
+  const { data } = await db.collection(COLLECTION).where({ kind: 'venue' })
+   .orderBy('_id', 'asc').skip(offset).limit(pageSize).get();
+  for (const config of data) configs.set(config.venueId, config);
+  if (data.length < pageSize) break;
+ }
+ return [...new Set([...ACTIVE_SPACES.map(space => space.id), ...configs.keys()])]
+  .map(id => resolveVenue(id, configs.get(id))).filter(Boolean);
+}
 
 function dateAt(time) {
  return new Date(time + ZONE).toISOString().slice(0, 10);
@@ -91,9 +114,9 @@ async function put(reader, id, data) {
 async function present(cloud, spaces) {
  const ids = [...new Set(spaces.map(space => space.coverFileID).filter(Boolean))];
  const urls = new Map();
- if (ids.length) {
+ for (let i = 0; i < ids.length; i += 50) {
   try {
-   const { fileList } = await cloud.getTempFileURL({ fileList: ids.map(fileID => ({ fileID, maxAge: 600 })) });
+   const { fileList } = await cloud.getTempFileURL({ fileList: ids.slice(i, i + 50).map(fileID => ({ fileID, maxAge: 600 })) });
    for (const file of fileList || []) {
     if (file.status === 0 && /^https:\/\//.test(file.tempFileURL || '')) urls.set(file.fileID, file.tempFileURL);
    }
@@ -112,30 +135,31 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
   const { action, date, venueId } = event;
   const today = dateAt(now());
   const lastDay = dateAt(now() + 29 * DAY_MS);
-  const space = ACTIVE_SPACES.find(item => item.id === venueId);
+  const validVenueId = typeof venueId === 'string' &&
+   (ACTIVE_SPACES.some(space => space.id === venueId) || CUSTOM_VENUE_ID.test(venueId));
+  const configId = 'venue_' + (validVenueId ? venueId : '');
   if (action === 'list') {
-   const result = await db.collection(COLLECTION).where({ kind: 'venue' }).limit(SPACES.length).get();
-   const spaces = ACTIVE_SPACES.map(item => venue(item, result.data.find(config => config.venueId === item.id)));
+   const spaces = await listVenues(db);
    return { venues: (await present(cloud, spaces.filter(item => item.state !== 'hidden')))
     .map(({ coverFileID, rules, slots, ...item }) => item) };
   }
   if (action === 'detail') {
-   if (!space || !validDate(date) || date < today || date > lastDay) throw Error('INVALID_DATE_OR_VENUE');
-   const config = venue(space, await get(db, 'venue_' + venueId));
-   if (config.state === 'hidden') throw Error('VENUE_HIDDEN');
+   if (!validVenueId || !validDate(date) || date < today || date > lastDay) throw Error('INVALID_DATE_OR_VENUE');
+   const config = resolveVenue(venueId, await get(db, configId));
+   if (!config || config.state === 'hidden') throw Error('VENUE_HIDDEN');
    const calendar = await get(db, 'day_' + venueId + '_' + date);
    const [detail] = await present(cloud, [config]);
    const { coverFileID, ...publicDetail } = detail;
    return { venue: publicDetail, today, lastDay, slots: config.slots.map(slot => {
     const open = config.state === 'published' && startAt(date, slot.start) > now();
-    const remaining = open ? remainingCapacity(slot, calendar?.slots || [], space.capacity) : 0;
+    const remaining = open ? remainingCapacity(slot, calendar?.slots || [], config.capacity) : 0;
     return { ...slot, remaining, available: remaining > 0 };
    }) };
   }
   const member = await findMember(db, OPENID);
   if (!member || (member.status && member.status !== 'active')) throw Error('REGISTER_REQUIRED');
   const admin = member.role === 'superadmin';
-  if (['adminList', 'save', 'adminOrders', 'markPaid', 'adminCancel', 'subscribeBookingNotifications'].includes(action) && !admin) throw Error('FORBIDDEN');
+  if (['adminList', 'create', 'save', 'delete', 'adminOrders', 'markPaid', 'adminCancel', 'subscribeBookingNotifications'].includes(action) && !admin) throw Error('FORBIDDEN');
   if (action === 'subscribeBookingNotifications') {
    if (member.isTest === true) throw Error('FORBIDDEN');
    if (!notifications.templateId || event.templateId !== notifications.templateId) throw Error('NOTIFICATION_NOT_CONFIGURED');
@@ -147,16 +171,38 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
   }
   if (action === 'adminList') {
    return { notificationTemplateId: member.isTest === true ? '' : notifications.templateId,
-    venues: await present(cloud, await Promise.all(ACTIVE_SPACES.map(async item =>
-    venue(item, await get(db, 'venue_' + item.id))))) };
+    venues: await present(cloud, await listVenues(db)) };
   }
-  if (action === 'save') {
-   if (!space) throw Error('INVALID_DATE_OR_VENUE');
-   await put(db, 'venue_' + venueId, { kind: 'venue', venueId, ...fields(event), updatedAt: new Date(now()), updatedBy: member._id });
-   return { saved: true };
+  if (['create', 'save', 'delete'].includes(action)) {
+   if (!validVenueId || (action === 'create' && !CUSTOM_VENUE_ID.test(venueId))) throw Error('INVALID_DATE_OR_VENUE');
+   return db.runTransaction(async tx => {
+    const existing = await get(tx, configId);
+    const current = resolveVenue(venueId, existing);
+    const changed = { updatedAt: new Date(now()), updatedBy: member._id };
+    if (action === 'delete') {
+     if (existing?.deletedAt) return { saved: true };
+     if (!current) throw Error('INVALID_DATE_OR_VENUE');
+     await put(tx, configId, { kind: 'venue', venueId, deletedAt: changed.updatedAt, ...changed });
+     return { saved: true };
+    }
+    if (action === 'create' && existing && current) return { saved: true };
+    if (existing?.deletedAt || (action === 'save' && !current)) throw Error('VENUE_HIDDEN');
+    const settings = fields(event);
+    if (action === 'create') {
+     const title = typeof event.title === 'string' ? event.title.trim() : '';
+     const { capacity } = event;
+     if (!title || title.length > 40) throw Error('INVALID_VENUE_TITLE');
+     if (!Number.isSafeInteger(capacity) || capacity < 1 || capacity > 100) throw Error('INVALID_VENUE_CAPACITY');
+     await put(tx, configId, { kind: 'venue', venueId, title, capacity, ...settings, ...changed });
+    } else {
+     const identity = CUSTOM_VENUE_ID.test(venueId) ? { title: current.title, capacity: current.capacity } : {};
+     await put(tx, configId, { kind: 'venue', venueId, ...identity, ...settings, ...changed });
+    }
+    return { saved: true };
+   });
   }
   if (action === 'book') {
-   if (!space || !validDate(date) || date < today || date > lastDay) throw Error('INVALID_DATE_OR_VENUE');
+   if (!validVenueId || !validDate(date) || date < today || date > lastDay) throw Error('INVALID_DATE_OR_VENUE');
    const { start, end, priceCents, requestId } = event;
    if (typeof requestId !== 'string' || !/^[a-z0-9]{12,64}$/.test(requestId)) throw Error('INVALID_REQUEST');
    const bookingId = 'order_' + createHash('sha256').update(member._id + ':' + requestId).digest('hex');
@@ -168,15 +214,15 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
       existing.priceCents !== priceCents) throw Error('INVALID_REQUEST');
      return { booking: publicOrder(existing, false) };
     }
-    const current = venue(space, await get(tx, 'venue_' + venueId));
-    if (current.state !== 'published') throw Error('VENUE_UNAVAILABLE');
+    const current = resolveVenue(venueId, await get(tx, configId));
+    if (!current || current.state !== 'published') throw Error('VENUE_UNAVAILABLE');
     if (current.priceCents !== priceCents) throw Error('PRICE_CHANGED');
     const slot = current.slots.find(item => item.start === start && item.end === end);
     if (!slot || startAt(date, slot.start) <= now()) throw Error('SLOT_UNAVAILABLE');
     const calendar = await get(tx, calendarId);
     const held = calendar?.slots || [];
-    if (!remainingCapacity(slot, held, space.capacity)) throw Error('SLOT_UNAVAILABLE');
-    const order = { kind: 'order', bookingId, venueId, venueTitle: space.title, date, start, end, priceCents,
+    if (!remainingCapacity(slot, held, current.capacity)) throw Error('SLOT_UNAVAILABLE');
+    const order = { kind: 'order', bookingId, venueId, venueTitle: current.title, date, start, end, priceCents,
      status: 'booked', memberId: member._id, nickname: member.nickname || 'Club成员', createdAt: new Date(now()) };
     await put(tx, calendarId, { kind: 'day', slots: held.concat({ ...slot, bookingId }) });
     await put(tx, bookingId, order);
