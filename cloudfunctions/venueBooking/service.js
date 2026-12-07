@@ -1,4 +1,5 @@
 const { createHash } = require('crypto');
+const { createNotifications } = require('./notifications');
 
 const COLLECTION = 'venue_bookings';
 const DAY_MS = 86400000;
@@ -102,8 +103,9 @@ async function present(cloud, spaces) {
  }
  return spaces.map(space => ({ ...space, coverUrl: urls.get(space.coverFileID) || '' }));
 }
-function createService(cloud, findMember, appId, now = Date.now) {
+function createService(cloud, findMember, appId, now = Date.now, env = process.env) {
  const db = cloud.database({ throwOnNotFound: false });
+ const notifications = createNotifications(cloud, COLLECTION, findMember, env);
  return async function(event = {}) {
   const { OPENID, APPID } = cloud.getWXContext();
   if (!OPENID || (APPID && APPID !== appId)) throw Error('FORBIDDEN');
@@ -133,9 +135,19 @@ function createService(cloud, findMember, appId, now = Date.now) {
   const member = await findMember(db, OPENID);
   if (!member || (member.status && member.status !== 'active')) throw Error('REGISTER_REQUIRED');
   const admin = member.role === 'superadmin';
-  if (['adminList', 'save', 'adminOrders', 'markPaid', 'adminCancel'].includes(action) && !admin) throw Error('FORBIDDEN');
+  if (['adminList', 'save', 'adminOrders', 'markPaid', 'adminCancel', 'subscribeBookingNotifications'].includes(action) && !admin) throw Error('FORBIDDEN');
+  if (action === 'subscribeBookingNotifications') {
+   if (member.isTest === true) throw Error('FORBIDDEN');
+   if (!notifications.templateId || event.templateId !== notifications.templateId) throw Error('NOTIFICATION_NOT_CONFIGURED');
+   const key = createHash('sha256').update(member._id).digest('hex');
+   await put(db, 'subscription_' + key, {
+    kind: 'booking_subscription', openid: OPENID, memberId: member._id, templateId: notifications.templateId
+   });
+   return { saved: true };
+  }
   if (action === 'adminList') {
-   return { venues: await present(cloud, await Promise.all(ACTIVE_SPACES.map(async item =>
+   return { notificationTemplateId: member.isTest === true ? '' : notifications.templateId,
+    venues: await present(cloud, await Promise.all(ACTIVE_SPACES.map(async item =>
     venue(item, await get(db, 'venue_' + item.id))))) };
   }
   if (action === 'save') {
@@ -149,7 +161,7 @@ function createService(cloud, findMember, appId, now = Date.now) {
    if (typeof requestId !== 'string' || !/^[a-z0-9]{12,64}$/.test(requestId)) throw Error('INVALID_REQUEST');
    const bookingId = 'order_' + createHash('sha256').update(member._id + ':' + requestId).digest('hex');
    const calendarId = 'day_' + venueId + '_' + date;
-   return db.runTransaction(async tx => {
+   const { booking, newOrder } = await db.runTransaction(async tx => {
     const existing = await get(tx, bookingId);
     if (existing) {
      if (existing.venueId !== venueId || existing.date !== date || existing.start !== start || existing.end !== end ||
@@ -168,8 +180,14 @@ function createService(cloud, findMember, appId, now = Date.now) {
      status: 'booked', memberId: member._id, nickname: member.nickname || 'Club成员', createdAt: new Date(now()) };
     await put(tx, calendarId, { kind: 'day', slots: held.concat({ ...slot, bookingId }) });
     await put(tx, bookingId, order);
-    return { booking: publicOrder(order, false) };
+    return { booking: publicOrder(order, false), newOrder: order };
    });
+   if (newOrder && member.isTest !== true) {
+    await notifications.send(db, newOrder).catch(error => {
+     console.warn('[venueBooking:notify]', error.errCode || error.code || 'LOOKUP_FAILED');
+    });
+   }
+   return { booking };
   }
   if (action === 'mine' || action === 'adminOrders') {
    if (action === 'adminOrders' && !validDate(date)) throw Error('INVALID_DATE_OR_VENUE');

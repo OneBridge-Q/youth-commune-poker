@@ -2,17 +2,35 @@ const { call, message, price } = require('../../utils/venues');
 const states = ['preview', 'published', 'hidden'];
 
 Page({
- data: { venues: [], labels: ['展示中 · 暂不预约', '已上架', '已下架'], loading: true, busy: false, error: '', edit: null },
+ data: { venues: [], labels: ['展示中 · 暂不预约', '已上架', '已下架'], loading: true, busy: false, error: '', edit: null, notificationTemplateId: '', subscribing: false },
  onShow() { if (!this.data.edit) this.load(); },
  async load() {
   this.setData({ loading: true, error: '' });
   try {
-   const { venues } = await call('adminList');
-   this.setData({ venues: venues.map(item => ({ ...item, stateLabel: this.data.labels[states.indexOf(item.state)] })) });
+   const { venues, notificationTemplateId = '' } = await call('adminList');
+   this.setData({ notificationTemplateId, venues: venues.map(item => ({ ...item, stateLabel: this.data.labels[states.indexOf(item.state)] })) });
   } catch (error) {
    this.setData({ error: message(error) });
   } finally {
    this.setData({ loading: false });
+  }
+ },
+ async subscribeBookingNotifications() {
+  const { notificationTemplateId, subscribing } = this.data;
+  if (!notificationTemplateId || subscribing) return;
+  this.setData({ subscribing: true });
+  try {
+   const result = await wx.requestSubscribeMessage({ tmplIds: [notificationTemplateId] });
+   if (result[notificationTemplateId] !== 'accept') {
+    wx.showToast({ title: '未授权预约通知', icon: 'none' });
+    return;
+   }
+   await call('subscribeBookingNotifications', { templateId: notificationTemplateId });
+   wx.showToast({ title: '订阅成功' });
+  } catch (error) {
+   wx.showToast({ title: '订阅失败，请重试', icon: 'none' });
+  } finally {
+   this.setData({ subscribing: false });
   }
  },
  editVenue(event) {

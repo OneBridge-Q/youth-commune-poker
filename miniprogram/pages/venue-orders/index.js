@@ -3,7 +3,9 @@ const { call, dateAt, message, orderView } = require('../../utils/venues');
 Page({
  data: { admin: false, date: '', orders: [], nextOffset: null, loading: false, busy: false, error: '', needsRegister: false },
  onLoad(options) {
-  this.setData({ admin: options.manage === '1', date: dateAt() });
+  const admin = options.manage === '1';
+  const date = admin && /^\d{4}-\d{2}-\d{2}$/.test(options.date || '') ? options.date : dateAt();
+  this.setData({ admin, date });
  },
  onShow() { this.load(); },
  changeDate(event) {

@@ -4,6 +4,10 @@
    <view class="venue-title">场地管理</view>
    <navigator class="venue-link" url="/pages/venue-orders/index?manage=1">预约管理 ›</navigator>
   </view>
+  <view wx:if="{{notificationTemplateId}}" class="venue-panel">
+   <button class="venue-button" bindtap="subscribeBookingNotifications" disabled="{{subscribing}}" loading="{{subscribing}}">订阅新预约微信通知</button>
+   <view class="venue-note">如果使用一次性订阅模板，每次授权可接收一条通知。</view>
+  </view>
   <view wx:if="{{loading}}" class="venue-panel">正在加载场地…</view>
   <view wx:if="{{error}}" class="venue-panel" bindtap="load">{{error}} 点击重试</view>
   <view wx:for="{{venues}}" wx:key="id" class="venue-panel venue-top" bindtap="editVenue" data-index="{{index}}">

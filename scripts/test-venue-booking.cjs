@@ -47,13 +47,23 @@ db.runTransaction = work => {
  queue = result.catch(() => {});
  return result;
 };
+const messages = [];
+let notificationFailure = false;
+const notificationEnv = {
+ VENUE_BOOKING_TEMPLATE_ID: 'example_template', VENUE_BOOKING_VENUE_FIELD: 'thing1',
+ VENUE_BOOKING_TIME_FIELD: 'time2', VENUE_BOOKING_CUSTOMER_FIELD: 'thing3'
+};
 function user(openid) {
  return createService({
+  openapi: { subscribeMessage: { async send(message) {
+   if (notificationFailure) throw Object.assign(Error('mock'), { errCode: 43101 });
+   messages.push(message);
+  } } },
   database: () => db, getWXContext: () => ({ OPENID: openid, APPID: 'app' }),
   getTempFileURL: async ({ fileList }) => ({
    fileList: fileList.map(({ fileID }) => ({ fileID, status: 0, tempFileURL: 'https://example.test/cover.jpg' }))
   })
- }, async (_, id) => members[id], 'app', () => time);
+ }, async (_, id) => members[id], 'app', () => time, notificationEnv);
 }
 const admin = user('root');
 const alice = user('alice');
@@ -72,6 +82,10 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
  await assert.rejects(guest({ action: 'detail', venueId: 'holdem', date: '2026-12-10' }), /INVALID_DATE_OR_VENUE/);
  assert.deepEqual(listing.venues.map(venue => venue.capacity), [3, 1, 1]);
  assert(listing.venues.every(venue => venue.state === 'preview'));
+ const subscribe = { action: 'subscribeBookingNotifications', templateId: 'example_template' };
+ await assert.rejects(alice(subscribe), /FORBIDDEN/);
+ assert.equal((await admin({ action: 'adminList' })).notificationTemplateId, subscribe.templateId);
+ await admin(subscribe);
  await assert.rejects(alice(settings), /FORBIDDEN/);
  await assert.rejects(admin({ ...settings, priceCents: 0 }), /PRICE_AND_SLOTS_REQUIRED/);
  await assert.rejects(admin({ ...settings, slots: [slot, { start: '20:00', end: '22:00' }] }), /INVALID_SLOTS/);
@@ -89,6 +103,12 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
  assert.match(concurrent[1].reason.message, /SLOT_UNAVAILABLE/);
  const booking = concurrent[0].value.booking;
  assert.deepEqual((await alice(request)).booking, booking);
+ assert.equal(messages.length, 1);
+ assert.deepEqual(messages[0], {
+  touser: 'root', templateId: subscribe.templateId,
+  page: 'pages/venue-orders/index?manage=1&date=' + today,
+  data: { thing1: { value: '聊天茶室' }, time2: { value: today + ' 19:00' }, thing3: { value: '阿莉' } }
+ });
  await assert.rejects(bob({ action: 'cancel', bookingId: booking.bookingId }), /FORBIDDEN/);
  await admin({ ...settings, slots: [{ start: '20:00', end: '22:00' }] });
  assert.equal((await guest({ action: 'detail', venueId, date: today })).slots[0].available, false);
@@ -130,7 +150,9 @@ const request = { action: 'book', venueId, date: today, ...slot, priceCents, req
 
  await admin({ ...settings, venueId: 'boardgames' });
  const boardgame = { ...request, venueId: 'boardgames', requestId: 'boardgamebook001' };
- await alice(boardgame);
+ notificationFailure = true;
+ assert.equal((await alice(boardgame)).booking.status, 'booked');
+ notificationFailure = false;
  await assert.rejects(bob(boardgame), /SLOT_UNAVAILABLE/);
  console.log('Venue booking, conflicts, authorization, settings, and payment records passed');
 })().catch(error => {
