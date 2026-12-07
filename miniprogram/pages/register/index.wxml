@@ -6,11 +6,13 @@
 <view class="card">
  <view class="heading" style="font-size:34rpx;">{{isEditing?'我的头像与昵称':'创建会员档案'}}</view>
  <view class="avatar-field">
-  <button class="avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar">
+  <button class="avatar-button" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{submitting}}">
    <image wx:if="{{avatarPreview}}" class="avatar" src="{{avatarPreview}}" mode="aspectFill"/>
    <view wx:else class="avatar-placeholder">+</view>
   </button>
-  <view class="muted" style="margin-top:12rpx;">点击选择微信头像，也可从相册选择（选填）</view>
+  <view class="muted" style="margin-top:12rpx;">点击头像选择微信头像（选填）</view>
+  <button size="mini" bindtap="chooseAlbumAvatar" disabled="{{submitting}}">从相册选择</button>
+  <button wx:if="{{avatarLocalPath}}" size="mini" bindtap="discardAvatar" disabled="{{submitting}}">取消本次头像</button>
  </view>
  <form bindsubmit="onSubmit">
   <view class="field-title">会员昵称</view>

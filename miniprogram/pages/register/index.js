@@ -1,6 +1,6 @@
 const POLICY_VERSION='v0.4-2026-11-15';
 Page({
- data:{activityId:'',nickname:'',agreed:false,avatarPreview:'',avatarLocalPath:'',submitting:false,error:'',isEditing:false},
+ data:{activityId:'',nickname:'',agreed:false,avatarPreview:'',savedAvatarPreview:'',avatarLocalPath:'',submitting:false,error:'',isEditing:false},
  async onLoad(options){
   if(options&&typeof options.activityId==='string'&&options.activityId.length<=128)this.setData({activityId:options.activityId});
   if(options&&options.from==='check-in'){
@@ -15,14 +15,31 @@ Page({
     this.setData({nickname:m.nickname||''});
     if(m.avatarFileID){
      const a=await wx.cloud.getTempFileURL({fileList:[m.avatarFileID]});
-     if(a.fileList&&a.fileList[0]&&a.fileList[0].tempFileURL)this.setData({avatarPreview:a.fileList[0].tempFileURL});
+     if(a.fileList&&a.fileList[0]&&a.fileList[0].tempFileURL)this.setData({savedAvatarPreview:a.fileList[0].tempFileURL,...(!this.data.avatarLocalPath?{avatarPreview:a.fileList[0].tempFileURL}:{})});
     }
    }catch(e){console.warn('[profileEdit:load]',e);}
   }
  },
  onChooseAvatar(e){
   const path=e.detail&&e.detail.avatarUrl;
+  if(this.data.submitting)return;
   if(path)this.setData({avatarLocalPath:path,avatarPreview:path,error:''});
+  else this.setData({error:'未能取得微信头像，可以从相册选择。'});
+ },
+ async chooseAlbumAvatar(){
+  if(this.data.submitting)return;
+  try{
+   const {tempFiles}=await wx.chooseMedia({count:1,mediaType:['image'],sourceType:['album']});
+   const path=tempFiles?.[0]?.tempFilePath;
+   if(!path)throw Error('NO_AVATAR_SELECTED');
+   this.onChooseAvatar({detail:{avatarUrl:path}});
+  }catch(e){
+   if(!/cancel/i.test(e.errMsg||''))this.setData({error:'无法读取相册图片，请检查微信的相册权限后重试。'});
+  }
+ },
+ discardAvatar(){
+  if(this.data.submitting)return;
+  this.setData({avatarLocalPath:'',avatarPreview:this.data.savedAvatarPreview,error:''});
  },
  onNickname(e){this.setData({nickname:e.detail.value,error:''});},
  onConsent(e){this.setData({agreed:e.detail.value.indexOf('agreed')>=0,error:''});},
@@ -43,7 +60,10 @@ Page({
     const extMatch=this.data.avatarLocalPath.match(/\.(png|jpe?g|webp)(?:\?|$)/i);
     const ext=extMatch?extMatch[1].toLowerCase():'png';
     const cloudPath='member-avatars/ava_'+Date.now()+'_'+Math.random().toString(36).slice(2,12)+'.'+ext;
-    const upload=await wx.cloud.uploadFile({cloudPath,filePath:this.data.avatarLocalPath});
+    const upload=await wx.cloud.uploadFile({cloudPath,filePath:this.data.avatarLocalPath}).catch(error=>{
+     console.warn('[memberAvatar:upload]',error.errCode||error.errMsg);
+     throw Error('AVATAR_UPLOAD_FAILED');
+    });
     if(!upload.fileID)throw Error('AVATAR_UPLOAD_FAILED');
     request.avatarFileID=upload.fileID;
    }
@@ -64,7 +84,7 @@ Page({
    const error=msg.includes('INVALID_NICKNAME')?'昵称格式不正确':
     msg.includes('CONSENT_REQUIRED')?'请确认会员注册说明':
     msg.includes('INVALID_AVATAR')?'头像文件无效':
-    msg.includes('AVATAR_UPLOAD_FAILED')||msg.includes('uploadFile')?'头像上传失败，请重试或暂不选择头像':
+    msg.includes('AVATAR_UPLOAD_FAILED')||msg.includes('uploadFile')?'头像上传失败，可重新选择后重试，或点「取消本次头像」继续保存':
     msg.includes('REGISTER_REQUIRED')?'请先完成会员注册':'保存失败，请检查云函数、网络与数据库';
    this.setData({error});
   }finally{this.setData({submitting:false});}
