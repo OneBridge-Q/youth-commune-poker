@@ -9,6 +9,7 @@ Page({
    const { venues } = await call('list');
    this.setData({ venues: venues.map(item => ({ ...item, amount: price(item.priceCents) })) });
   } catch (error) {
+   console.error('[venueBooking:list]', error);
    this.setData({ error: message(error) });
   } finally {
    this.setData({ loading: false });

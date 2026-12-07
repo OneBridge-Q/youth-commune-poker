@@ -15,7 +15,7 @@ function withCover(venue) {
 
 async function call(action, data) {
  const result = await wx.cloud.callFunction({ name: 'venueBooking', data: { ...data, action } });
- if (!result.result) throw Error('EMPTY_RESPONSE');
+ if (!result.result || (action === 'list' && !Array.isArray(result.result.venues))) throw Error('VENUE_RESPONSE_INVALID');
  const payload = result.result;
  if (payload.venues) payload.venues = payload.venues.map(withCover);
  if (payload.venue) payload.venue = withCover(payload.venue);
@@ -23,7 +23,19 @@ async function call(action, data) {
 }
 
 function message(error) {
- const detail = [error.errMsg, error.message].filter(Boolean).join(' ');
+ const detail = [error?.errCode, error?.code, error?.errMsg, error?.message].filter(Boolean).join(' ');
+ if (/FUNCTION_NOT_(?:FOUND|EXIST)|function (?:not found|not exist|does not exist)|云函数不存在/i.test(detail)) {
+  return '场地云函数尚未部署。请在公司云环境部署 venueBooking。';
+ }
+ if (/INVALID_ENV|ENV_NOT_FOUND|环境不存在|非法的 env/i.test(detail)) {
+  return '场地云环境配置有误。请核对小程序连接的公司云环境。';
+ }
+ if (/-502005|collection (?:not exist|does not exist)|COLLECTION_NOT_(?:FOUND|EXIST)|集合不存在/i.test(detail)) {
+  return '场地数据库尚未初始化。请在当前云环境创建 venue_bookings 集合。';
+ }
+ if (/VENUE_RESPONSE_INVALID|UNSUPPORTED_ACTION|Cannot find module/i.test(detail)) {
+  return '场地云函数版本或依赖异常。请重新部署 venueBooking 并选择云端安装依赖。';
+ }
  const messages = {
   REGISTER_REQUIRED: '请先注册成为Club成员，再预约场地。',
   FORBIDDEN: '当前账号没有操作权限。',
@@ -37,8 +49,7 @@ function message(error) {
   PRICE_AND_SLOTS_REQUIRED: '上架前请填写大于零的价格及至少一个可预约时段。',
   ORDER_CLOSED: '该预约的状态已变化，请刷新查看。'
  };
- return messages[Object.keys(messages).find(code => detail.includes(code))] ||
-  (/-502005|collection not exists/i.test(detail) ? '场地数据库尚未初始化，请联系管理员。' : '操作失败，请重试。');
+ return messages[Object.keys(messages).find(code => detail.includes(code))] || '场地服务暂不可用，请稍后重试。';
 }
 
 function price(cents) {
