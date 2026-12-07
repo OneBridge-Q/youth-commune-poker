@@ -1,1 +1,20 @@
 @import "../../templates/venues.wxss";
+
+.venue-grid {
+ display: grid;
+ grid-template-columns: repeat(2, minmax(0, 1fr));
+ gap: 18rpx;
+ margin-top: 24rpx;
+}
+.venue-grid .venue-card { min-width: 0; margin-top: 0; }
+.venue-grid .venue-cover { height: 210rpx; }
+.venue-grid .venue-card-body { padding: 18rpx; }
+.venue-grid .venue-name { font-size: 30rpx; line-height: 1.4; overflow-wrap: anywhere; }
+.venue-grid .venue-price { margin-top: 8rpx; font-size: 24rpx; }
+.venue-grid .venue-note {
+ display: -webkit-box;
+ -webkit-box-orient: vertical;
+ -webkit-line-clamp: 2;
+ overflow: hidden;
+ font-size: 24rpx;
+}
