@@ -1,5 +1,5 @@
 const RANKING_PATH='/pages/ranking/index';
-const SHARE_IMAGE='/assets/posters/ranking-share.png';
+const SHARE_IMAGE='assets/posters/ranking-share.png';
 const BOARD_LABELS={battle:'战力榜',charisma:'魅力榜'};
 
 Page({
@@ -10,17 +10,27 @@ Page({
   const timelinePreview=entry?.scene===1154;
   this.setData({board:options?.board==='charisma'?'charisma':'battle',timelinePreview});
   if(!timelinePreview&&wx.showShareMenu){
+   this.shareImage=SHARE_IMAGE;
+   if(wx.getFileSystemManager&&wx.env?.USER_DATA_PATH){
+    try{
+     const path=wx.env.USER_DATA_PATH+'/ranking-share.png';
+     wx.getFileSystemManager().copyFileSync(SHARE_IMAGE,path);
+     this.shareImage=path;
+    }catch(error){
+     console.warn('天梯榜分享封面无法复制，使用代码包图片',error);
+    }
+   }
    wx.showShareMenu({menus:['shareAppMessage','shareTimeline']});
   }
  },
  onShow(){if(!this.data.timelinePreview)this.load();},
  onShareAppMessage(){
   const {board}=this.data;
-  return {title:'红圈Club · '+BOARD_LABELS[board],path:RANKING_PATH+'?board='+board,imageUrl:SHARE_IMAGE};
+  return {title:'红圈Club · '+BOARD_LABELS[board],path:RANKING_PATH+'?board='+board,imageUrl:this.shareImage||SHARE_IMAGE};
  },
  onShareTimeline(){
   const {board}=this.data;
-  return {title:'红圈Club · '+BOARD_LABELS[board],query:'board='+board,imageUrl:SHARE_IMAGE};
+  return {title:'红圈Club · '+BOARD_LABELS[board],query:'board='+board,imageUrl:this.shareImage||SHARE_IMAGE};
  },
  shareTimelineHint(){
   wx.showModal({title:'分享到朋友圈',content:'点击右上角「···」，选择「分享到朋友圈」。',showCancel:false});
