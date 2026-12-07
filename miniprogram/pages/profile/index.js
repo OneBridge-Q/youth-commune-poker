@@ -128,7 +128,6 @@ Page({
  },
  openRegister:function(){wx.navigateTo({url:'/pages/register/index'});},
  editProfile:function(){wx.navigateTo({url:'/pages/register/index?mode=edit'});},
- openGrowth:function(){wx.navigateTo({url:'/pages/growth/index'});},
  openActivities:function(){wx.navigateTo({url:'/pages/activities/index'});},
  openActivity:function(e){if(e.currentTarget.dataset.id)wx.navigateTo({url:'/pages/activity-detail/index?id='+encodeURIComponent(e.currentTarget.dataset.id)});},
  openHighlights:function(){wx.navigateTo({url:'/pages/highlights/index'});},

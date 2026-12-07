@@ -28,10 +28,6 @@
  </view>
  <block wx:if="{{registered&&!loading&&!error}}">
   <view class="shortcut-grid">
-   <view class="shortcut" hover-class="control-pressed" bindtap="openGrowth">
-    <view class="shortcut-icon growth-icon">↗</view>
-    <view class="shortcut-title">成长履历 <text>›</text></view>
-   </view>
    <view class="shortcut" hover-class="control-pressed" bindtap="openHighlights">
     <view class="shortcut-icon hands-icon">♠</view>
     <view class="shortcut-title">精彩手牌 <text>›</text></view>

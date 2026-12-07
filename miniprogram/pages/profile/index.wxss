@@ -63,7 +63,6 @@ button.button-hover,.control-pressed,.score-rules-pressed { transform:translateY
 .shortcut-grid,.section-card,.discover-card { margin-top:20rpx; }
 .shortcut { flex:1; min-width:0; padding:20rpx; }
 .shortcut-icon { width:60rpx; height:60rpx; border-radius:18rpx; line-height:60rpx; text-align:center; font-size:36rpx; font-weight:800; flex:none; }
-.growth-icon { background:#E9F3EC; color:#2D6851; }
 .hands-icon { background:#EEE9FC; color:#614A96; }
 .participation-icon { background:#E8F1FA; color:#2D628D; }
 .shortcut-title { margin-top:12rpx; font-size:29rpx; font-weight:800; }
