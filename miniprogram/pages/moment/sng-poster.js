@@ -14,15 +14,8 @@ async function avatarImage(fileID){
 }
 
 async function loadMemberDetails(){
- const [home,attendance]=await Promise.all([
-  wx.cloud.callFunction({name:'memberHome'}).catch(()=>null),
-  wx.cloud.callFunction({name:'activityAttendance',data:{action:'storeCheckInStatus'}}).catch(()=>null)
- ]);
- const member=home?.result?.member;
- return {
-  avatar:await avatarImage(member?.avatarFileID),
-  skill:member?.skillPoints,charisma:attendance?.result?.count
- };
+ const home=await wx.cloud.callFunction({name:'memberHome'}).catch(()=>null);
+ return {avatar:await avatarImage(home?.result?.member?.avatarFileID)};
 }
 
 function loadImage(canvas,src){
@@ -68,7 +61,7 @@ async function draw(canvas,item,details){
  ctx.fillText(String(item.nickname||'成员'),x+6,y+h/2,w-12);
  ctx.textAlign='center';
  template.scores.forEach(([cx,cy],index)=>{
-  const score=index===0?details.skill:details.charisma;
+  const score=index===0?item.posterScores?.skill:item.posterScores?.charisma;
   ctx.fillStyle=template.color;
   ctx.fillRect(cx-81,cy-23,162,48);
   ctx.fillStyle='#fff3df';

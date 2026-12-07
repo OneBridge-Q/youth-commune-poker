@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { countVisitDays } = require('./awardVisitDays');
 
 const POINTS = { 1: 3, 2: 1 };
 const SLOTS = { 1: 'firstPlacement', 2: 'secondPlacement' };
@@ -65,10 +66,11 @@ async function awardPlacement(db, actorId, activityId, memberId, place, coChampi
   const now = new Date();
   const points = POINTS[place];
   const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
+  const posterScores = { skill: score + points, charisma: await countVisitDays(db, memberId, now) };
   await tx.collection('activities').doc(activityId).update({ data: { [slot]: { awardId, memberId } } });
   await tx.collection('champion_awards').doc(awardId).set({ data: {
    activityId, memberId, memberName: member.nickname || 'Club成员', storeId: activity.storeId,
-   eventName: activity.title, competitionType: 'sng', place, coChampion, points, isTest: false,
+   eventName: activity.title, competitionType: 'sng', place, coChampion, points, posterScores, isTest: false,
    status: 'verified', source: 'sng_placement', createdBy: actorId, reviewedBy: actorId,
    certificateId: 'RC-' + awardId.slice(4, 20).toUpperCase(),
    awardedAt: now, createdAt: now, reviewedAt: now, updatedAt: now

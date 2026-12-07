@@ -1,11 +1,13 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const { awardScores } = require('../cloudfunctions/momentDetail/awardScores');
 const { awardPlacement, voidPlacement, trophy, restoreActivityEliminations } = require('../cloudfunctions/championAdmin/placements');
 
 const activity = { title: '红圈SNG', status: 'published', storeId: 'store', startsAt: new Date(0) };
 const signupId = member => 'as_' + createHash('sha256').update('event:' + member).digest('hex').slice(0, 36);
 const signup = member => ({
- activityId: 'event', memberId: member, status: 'applied', attendance: { status: 'checked_in' }
+ activityId: 'event', memberId: member, status: 'applied',
+ attendance: { status: 'checked_in', checkedInAt: new Date(0) }
 });
 const remove = Symbol('remove');
 let records = {
@@ -15,11 +17,30 @@ let records = {
   a: { storeId: 'store' }, b: { storeId: 'store', skillPoints: 5 }, c: { storeId: 'store' }
  },
  activity_signups: { [signupId('a')]: signup('a'), [signupId('b')]: signup('b') },
- champion_awards: {}
+ champion_awards: {},
+ store_checkins: { duplicate: { memberId: 'a', kind: 'visit', day: '1970-01-01', checkedInAt: new Date(0) } }
 };
 let failAwardWrite = false;
 const db = {
- command: { remove: () => remove },
+ command: { remove: () => remove, in: values => ({ values }) },
+ collection: name => ({
+  where(filter) {
+   const query = {
+    field: () => query,
+    orderBy: () => query,
+    limit: () => query,
+    get: async () => ({
+     data: Object.entries(records[name]).map(([_id, row]) => ({ _id, ...row })).filter(row =>
+      Object.entries(filter).every(([key, expected]) => {
+       const actual = key.split('.').reduce((value, part) => value?.[part], row);
+       return expected?.values ? expected.values.includes(actual) : actual === expected;
+      })
+     )
+    })
+   };
+   return query;
+  }
+ }),
  async runTransaction(work) {
   const copy = structuredClone(records);
   const result = await work({
@@ -57,6 +78,7 @@ async function test() {
 
  const first = await award('a', 1);
  assert.equal(records.members.a.skillPoints, 3);
+ assert.deepEqual(records.champion_awards[first.id].posterScores, { skill: 3, charisma: 1 });
  assert.equal(trophy(records.champion_awards[first.id]), '单场SNG冠军奖杯');
  assert.deepEqual(await award('a', 1), { id: first.id, unchanged: true });
  assert.equal(records.members.a.skillPoints, 3);
@@ -64,6 +86,7 @@ async function test() {
  await assert.rejects(award('b', 1), /PLACEMENT_TAKEN/);
  const second = await award('b', 2);
  assert.equal(records.members.b.skillPoints, 6);
+ assert.deepEqual(records.champion_awards[second.id].posterScores, { skill: 6, charisma: 1 });
  assert.equal(trophy(records.champion_awards[second.id]), '单场SNG亚军奖杯');
 
  await assert.rejects(voidPlacement(db, 'other', first.id), /WRONG_STORE/);
@@ -78,6 +101,7 @@ async function test() {
  await voidPlacement(db, 'admin', replacement.id);
  const coChampion = await awardPlacement(db, 'admin', 'event', 'b', 1, true);
  assert.equal(records.members.b.skillPoints, 8);
+ assert.deepEqual(records.champion_awards[second.id].posterScores, { skill: 6, charisma: 1 });
  assert.equal(records.activities.event.firstPlacement.awardId, first.id);
  assert.equal(records.activities.event.coChampionPlacement.awardId, coChampion.id);
  assert.equal(trophy(records.champion_awards[coChampion.id]), '单场SNG冠军奖杯');
@@ -101,6 +125,14 @@ async function test() {
  assert.equal(trophy({ competitionType: 'weekly', place: 1 }), '周赛冠军奖杯');
  assert.equal(trophy({ competitionType: 'monthly', place: 2 }), '月赛亚军奖杯');
  assert.equal(trophy({}), '冠军荣誉');
+
+ const oldAward = { ...records.champion_awards[first.id] };
+ delete oldAward.posterScores;
+ const later = new Date(oldAward.awardedAt.getTime() + 1000);
+ records.champion_awards.later = { ...oldAward, points: 1, awardedAt: later };
+ records.store_checkins.later = { memberId: 'a', kind: 'visit', day: later.toISOString().slice(0,10), checkedInAt: later };
+ assert.deepEqual(await awardScores(db, oldAward), { skill: 3, charisma: 1 });
+ assert.deepEqual(await awardScores(db, records.champion_awards[first.id]), { skill: 3, charisma: 1 });
  console.log('SNG placement and trophy tests passed');
 }
 test().catch(error => { console.error(error); process.exitCode = 1; });
