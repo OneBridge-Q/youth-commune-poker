@@ -41,7 +41,7 @@ async function memberDirectory(event){
  }
  return {
   members:rows.map(member=>({
-   id:member._id,nickname:member.nickname||'红圈会员',avatarSrc:urls.get(member.avatarFileID)||''
+   id:member._id,nickname:member.nickname||'Club成员',avatarSrc:urls.get(member.avatarFileID)||''
   })),
   nextCursor:result.data.length>MEMBER_PAGE_SIZE?rows[rows.length-1]._id:''
  };

@@ -9,7 +9,7 @@ Page({
  async search(){if(this.data.keyword.trim().length<2)return wx.showToast({title:'至少输入2个字',icon:'none'});
   try{const r=await wx.cloud.callFunction({name:'highlightAdmin',data:{action:'members',keyword:this.data.keyword.trim()}});this.setData({members:(r.result as any).members||[]});}catch(e){wx.showToast({title:'搜索失败或无权限',icon:'none'});}},
  chooseMember(e:any){this.setData({memberId:e.currentTarget.dataset.id,memberName:e.currentTarget.dataset.name,members:[]});},
- async create(){if(!this.data.memberId)return wx.showToast({title:'请先选择会员',icon:'none'});
+ async create(){if(!this.data.memberId)return wx.showToast({title:'请先选择成员',icon:'none'});
   this.setData({busy:true});try{
    // Store is read from authorized profile by admin service; avoid accepting arbitrary client store.
    const profile=await wx.cloud.callFunction({name:'adminProfile'});

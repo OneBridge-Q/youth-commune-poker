@@ -29,7 +29,7 @@ exports.main=async function(){
  hands.forEach(h=>events.push({id:'hand:'+h._id,kind:'honor',date:day(h.occurredAt),title:'精彩手牌认证',detail:handNames[h.category]||'扑克活动记录'}));
  events.sort((a,b)=>b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
  return {registered:true,
-  profile:{nickname:member.nickname||'会员',avatarFileID:member.avatarFileID||'',joinedAt:joined,intro:member.intro||'',interests:Array.isArray(member.interests)?member.interests:[],joinedAtKnown:!!joined},
+  profile:{nickname:member.nickname||'Club成员',avatarFileID:member.avatarFileID||'',joinedAt:joined,intro:member.intro||'',interests:Array.isArray(member.interests)?member.interests:[],joinedAtKnown:!!joined},
   summary:{registeredActivities:applied.length,checkedInActivities:attended.length,verifiedHonors:champions.length+hands.length,checkinImplemented:true},
   timeline:events.slice(0,100),
   partial:{registrations:false,champions:parts[1].data.length===50,hands:parts[2].data.length===100,timeline:events.length>100}

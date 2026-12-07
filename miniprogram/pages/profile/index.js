@@ -19,7 +19,7 @@ Page({
    if(seq!==page._seq)return;
    var result=response.result||{},m=result.member||{};
    if(typeof result.registered!=='boolean')throw Error('INVALID_MEMBER_RESPONSE');
-   var name=m.nickname||'红圈会员';
+   var name=m.nickname||'Club成员';
    page.setData({loading:false,registered:result.registered,nickname:name,closureRequested:m.closureRequested===true,initial:Array.from(name)[0]||'圈',skillDisplay:displayScore(m.skillPoints)});
    if(!result.registered)return;
    if(m.avatarFileID){

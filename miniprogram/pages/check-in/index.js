@@ -28,7 +28,7 @@ Page({
    if(!result||typeof result.registered!=='boolean')throw Error('STATUS_UNAVAILABLE');
    this.setData({registered:result.registered});
    if(result.registered&&this.token)await this.checkIn();
-  }catch(e){this.setData({error:'暂时无法确认会员状态，请重试。'});}
+  }catch(e){this.setData({error:'暂时无法确认成员状态，请重试。'});}
   finally{this.setData({loading:false});}
  },
  register(){
@@ -57,7 +57,7 @@ Page({
    const error=String(e.errMsg||e.message||e);
    if(error.includes('STORE_CODE_EXPIRED'))this.token='';
    this.setData({error:error.includes('STORE_CODE_EXPIRED')?'签到码已过期，请扫门店当天的新码。':
-    error.includes('MEMBER_NOT_ACTIVE')?'当前会员状态暂无法签到，请联系门店管理员。':'签到暂未完成，请重试。'});
+    error.includes('MEMBER_NOT_ACTIVE')?'当前成员状态暂无法签到，请联系门店管理员。':'签到暂未完成，请重试。'});
   }finally{this.setData({busy:false});}
  },
  async loadCode(){

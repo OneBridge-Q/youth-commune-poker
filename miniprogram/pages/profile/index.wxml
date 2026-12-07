@@ -49,7 +49,7 @@
    </view>
    <navigator url="/pages/check-in/index?manage=1" class="admin-code-link" hover-class="control-pressed">今日门店签到码 <text>›</text></navigator>
    <navigator wx:if="{{isSuperAdmin}}" url="/pages/admin-members/index?mode=directory" class="admin-code-link" hover-class="control-pressed">
-    注册会员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
+    Club成员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
    </navigator>
    <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
    <block wx:if="{{adminExpanded}}">

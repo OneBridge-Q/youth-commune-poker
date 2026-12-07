@@ -20,7 +20,7 @@ Page({
   if(item.type==='hand'&&item.category==='four_of_a_kind'){
    ['♠','♥','♦','♣'].forEach((s,i)=>{const x=27+i*64;ctx.setFillStyle('#FFFDF6');ctx.fillRect(x,218,54,75);ctx.setFillStyle(i===1||i===2?'#B83434':'#172334');ctx.setFontSize(22);ctx.fillText('A',x+27,247);ctx.fillText(s,x+27,274);});
   }else{ctx.setFillStyle('#D9BE87');ctx.setFontSize(18);ctx.fillText(item.type==='champion'?'★  ★  ★':'♠  ♥  ♦  ♣',150,262);}
-  ctx.setFillStyle('#FFFFFF');ctx.setFontSize(18);ctx.fillText(String(item.nickname||'会员').slice(0,18),150,340);
+  ctx.setFillStyle('#FFFFFF');ctx.setFontSize(18);ctx.fillText(String(item.nickname||'成员').slice(0,18),150,340);
   ctx.setFillStyle('#AEB9CB');ctx.setFontSize(11);
   const date=item.date?new Date(item.date).toISOString().slice(0,10):'';
   ctx.fillText(date,150,369);

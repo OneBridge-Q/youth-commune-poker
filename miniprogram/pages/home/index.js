@@ -13,9 +13,9 @@ Page({
    page.setData({memberLoading:false,registered:false,nickname:''});
   }else wx.cloud.callFunction({name:'memberHome'}).then(function(r){
    if(seq!==page._loadSeq)return;var result=r.result||{},m=result.member||{};
-   page.setData({memberLoading:false,registered:!!result.registered,nickname:m.nickname||'红圈会员'});
+   page.setData({memberLoading:false,registered:!!result.registered,nickname:m.nickname||'Club成员'});
    if(result.registered)wx.cloud.callFunction({name:'memberIdentity'}).catch(function(){/* Optional identity sync cannot block the home page. */});
-  }).catch(function(){if(seq===page._loadSeq)page.setData({memberLoading:false,memberError:'会员资料暂未加载，活动仍可浏览。'});});
+  }).catch(function(){if(seq===page._loadSeq)page.setData({memberLoading:false,memberError:'成员资料暂未加载，活动仍可浏览。'});});
   wx.cloud.callFunction({name:'activityMember',data:{action:'list'}}).then(function(r){
    if(seq!==page._loadSeq)return;
    page.setData({eventsLoading:false,events:club.upcoming((r.result&&r.result.activities)||[],Date.now()).slice(0,3)});

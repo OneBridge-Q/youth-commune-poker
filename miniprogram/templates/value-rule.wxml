@@ -2,7 +2,7 @@
  <view class="card">
   <view class="section-title">战力值</view>
   <view class="body-copy">记录 SNG 成绩。管理员录入赛果后，冠军加 3 分，亚军加 1 分，并发放相应奖杯。</view>
-  <view class="body-copy">战力值长期累计，用于本店战力总榜。</view>
+  <view class="body-copy">战力值长期累计，用于红圈Club战力榜。</view>
  </view>
  <view class="card">
   <view class="section-title">魅力值</view>

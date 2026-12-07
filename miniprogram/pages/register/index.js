@@ -49,7 +49,7 @@ Page({
   if(Array.from(nickname).length<2||Array.from(nickname).length>16){
    return this.setData({error:'请输入2至16个字符的昵称'});
   }
-  if(!this.data.isEditing&&!this.data.agreed)return this.setData({error:'请先阅读并确认会员注册说明'});
+  if(!this.data.isEditing&&!this.data.agreed)return this.setData({error:'请先阅读并确认成员注册说明'});
   if(this.data.submitting)return;
   this.setData({submitting:true,error:''});
   try{
@@ -82,10 +82,10 @@ Page({
    console.error('[memberRegister:profile]',e);
    const msg=String((e&&(e.errMsg||e.message))||e);
    const error=msg.includes('INVALID_NICKNAME')?'昵称格式不正确':
-    msg.includes('CONSENT_REQUIRED')?'请确认会员注册说明':
+    msg.includes('CONSENT_REQUIRED')?'请确认成员注册说明':
     msg.includes('INVALID_AVATAR')?'头像文件无效':
     msg.includes('AVATAR_UPLOAD_FAILED')||msg.includes('uploadFile')?'头像上传失败，可重新选择后重试，或点「取消本次头像」继续保存':
-    msg.includes('REGISTER_REQUIRED')?'请先完成会员注册':'保存失败，请检查云函数、网络与数据库';
+    msg.includes('REGISTER_REQUIRED')?'请先完成成员注册':'保存失败，请检查云函数、网络与数据库';
    this.setData({error});
   }finally{this.setData({submitting:false});}
  }

@@ -14,7 +14,7 @@ function resolveScope(event, member) {
   if (typeof storeId !== 'string' || !storeId.trim() || storeId.length > 128) {
     throw new Error('MEMBER_STORE_REQUIRED');
   }
-  return { scope, storeId, scopeLabel: '本店' };
+  return { scope, storeId, scopeLabel: '红圈Club' };
 }
 
 function createService(cloud, now) {
@@ -25,7 +25,7 @@ function createService(cloud, now) {
     if (selection.scope === 'store') pipeline = pipeline.match({ storeId: selection.storeId });
     return pipeline.match(policy.visibleFilter(cmd))
       .match({ skillPoints: cmd.gt(0) })
-      .project({ _id: 1, nickname: 1, score: '$skillPoints' });
+      .project({ _id: 1, nickname: 1, avatarFileID: 1, score: '$skillPoints' });
   }
   return async function(event) {
     event = event || {};
@@ -65,12 +65,26 @@ function createService(cloud, now) {
         firstRank = (higher.list[0]?.total || 0) + 1;
       }
     }
+    const fileIDs = [...new Set(rows.map(row => row.avatarFileID).filter(id =>
+      typeof id === 'string' && /^cloud:\/\/[a-z0-9._-]+\/member-avatars\/[a-z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(id)))];
+    const avatars = new Map();
+    if (fileIDs.length) {
+      try {
+        const { fileList } = await cloud.getTempFileURL({ fileList: fileIDs.map(fileID => ({ fileID, maxAge: 600 })) });
+        for (const file of fileList || []) {
+          if (file.status === 0 && /^https:\/\//.test(file.tempFileURL || '')) avatars.set(file.fileID, file.tempFileURL);
+        }
+      } catch (error) {
+        console.warn('[memberRankings:avatars]', error.errCode || 'UNAVAILABLE');
+      }
+    }
     return {
       board, scope: selection.scope, storeId: selection.storeId, scopeLabel: selection.scopeLabel,
       period: board === 'charisma' ? period : null,
       updatedAt: new Date(serverNow).toISOString(), limit: PAGE_SIZE, nextOffset,
-      rows: policy.publicRows(rows, member._id, offset, firstRank).map(function(row) {
-        return { key: row.key, rank: row.rank, score: row.score, nickname: row.nickname };
+      rows: policy.publicRows(rows, member._id, offset, firstRank).map(function(row, index) {
+        return { key: row.key, rank: row.rank, score: row.score, nickname: row.nickname,
+          avatarSrc: avatars.get(rows[index].avatarFileID) || '' };
       }),
       scoringBasis: board === 'battle' ? 'lifetime-skill-points' : 'quarter-attendance-days'
     };

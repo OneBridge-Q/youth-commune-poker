@@ -93,7 +93,7 @@ function createService(cloud,clock){
     canCheckIn:activity.status==='published'&&Number.isFinite(starts)&&ms>=starts-7200000,
     canBackfill:canBackfill(actor,activity,ms),
     stats:{registered:registered.length,checkedIn:arrived,notCheckedIn:registered.filter(s=>state(s)!=='checked_in').length},pendingArrivals:pending.length,matched:rows.length,
-    rows:rows.slice(offset,offset+PAGE).map(s=>({id:s._id,nickname:s.nickname||'会员',walkInPending:s.status==='walk_in_pending',attendanceOnly:s.status==='attendance_only',attendanceStatus:state(s),attendanceVersion:version(s),checkedInAt:stamp(s.attendance&&s.attendance.checkedInAt),isTest:activity.isTest===true||s.isTest===true||!!(s.attendance&&s.attendance.isTest)})),
+    rows:rows.slice(offset,offset+PAGE).map(s=>({id:s._id,nickname:s.nickname||'Club成员',walkInPending:s.status==='walk_in_pending',attendanceOnly:s.status==='attendance_only',attendanceStatus:state(s),attendanceVersion:version(s),checkedInAt:stamp(s.attendance&&s.attendance.checkedInAt),isTest:activity.isTest===true||s.isTest===true||!!(s.attendance&&s.attendance.isTest)})),
     nextOffset:offset+PAGE<rows.length?offset+PAGE:null};
   }
   if(backfill&&!id(event.memberId))throw Error('INVALID_MEMBER_ID');
@@ -149,7 +149,7 @@ function createService(cloud,clock){
    const ref=tx.collection('activity_signups').doc(s._id);
    const changes={attendance:next,updatedAt:at};
    if(backfill&&s.status!=='applied'){
-    Object.assign(changes,{status:'attendance_only',capacityCounted:false,nickname:member.nickname||'会员'});
+    Object.assign(changes,{status:'attendance_only',capacityCounted:false,nickname:member.nickname||'Club成员'});
    }else if(s.status==='walk_in_pending'){
     changes.status='applied';
    }

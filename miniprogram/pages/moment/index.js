@@ -59,7 +59,7 @@ Page({
    });
    ctx.setFillStyle('#B5BED0');ctx.setFontSize(10);ctx.fillText('牌面为牌型示意，非实际手牌记录',160,303);
   }
-  ctx.setFillStyle(white);ctx.setFontSize(20);ctx.fillText(String(item.nickname||'会员').slice(0,14),160,347);
+  ctx.setFillStyle(white);ctx.setFontSize(20);ctx.fillText(String(item.nickname||'成员').slice(0,14),160,347);
   const d=item.date?new Date(item.date):null;const date=d&&!Number.isNaN(d.getTime())?d.toISOString().slice(0,10):'';
   ctx.setFillStyle('#B5BED0');ctx.setFontSize(12);ctx.fillText(date,160,378);
   if(item.certificateId){ctx.setFontSize(10);ctx.fillText('CERT ID: '+String(item.certificateId).slice(0,27),160,400);}

@@ -50,12 +50,16 @@ Page({
    const text=[error.errMsg,error.message].filter(Boolean).join(' ');
    if(offset&&text.includes('RANKING_PERIOD_CHANGED'))return this.load();
    const needsRegister=text.includes('REGISTER_REQUIRED');
-   const message=needsRegister?'注册成为会员后即可查看本店天梯榜。':
-    text.includes('STORE_RANKINGS_UPDATE_REQUIRED')?'本店榜服务需要更新，请重新部署 memberRankings。':
+   const message=needsRegister?'注册成为成员后即可查看红圈Club天梯榜。':
+    text.includes('STORE_RANKINGS_UPDATE_REQUIRED')?'天梯榜服务需要更新，请重新部署 memberRankings。':
     text.includes('MEMBER_STORE_REQUIRED')?'尚未设置所属门店，请联系管理员。':
-    text.includes('FUNCTION_NOT_FOUND')?'本店榜服务尚未部署，请联系管理员。':'本店榜加载失败，请稍后重试。';
+    text.includes('FUNCTION_NOT_FOUND')?'天梯榜服务尚未部署，请联系管理员。':'天梯榜加载失败，请稍后重试。';
    this.setData(offset?{loadingMore:false,moreError:message}:{loading:false,error:message,needsRegister});
   }
+ },
+ onAvatarError(event){
+  const {index, src}=event.currentTarget.dataset;
+  if(this.data.rows[index]?.avatarSrc===src)this.setData({['rows['+index+'].avatarSrc']:''});
  },
  register(){wx.navigateTo({url:'/pages/register/index'});}
 });

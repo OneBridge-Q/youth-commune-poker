@@ -49,7 +49,12 @@ class Aggregate{
  }
 }
 const db={command:cmd,collection(name){return {where:q=>new Query(name,q),aggregate:()=>new Aggregate(name)};}};
-const run=createService({database:()=>db,getWXContext:()=>context},()=>clock);
+const run=createService({
+ database:()=>db,getWXContext:()=>context,
+ getTempFileURL:async ({fileList})=>({fileList:fileList.map(({fileID})=>({
+  fileID,status:0,tempFileURL:'https://avatars.example.test/avatar.png'
+ }))})
+},()=>clock);
 function reset(){
  clock=Date.parse('2026-11-16T00:00:00Z');context={OPENID:'openid-a',APPID:APP_ID};denied='';reads=[];
  collections={members:[
@@ -80,6 +85,16 @@ function visitDays(memberId,days){
 let passed=0;async function test(name,fn){reset();await fn();passed++;console.log('PASS '+name);}
 (async()=>{
  await test('default is own store, including caller; local ties 1/1/3',async()=>{const r=await run({board:'battle'});assert.equal(r.scope,'store');assert.equal(r.storeId,'store-001');assert.deepEqual(r.rows.map(x=>[x.nickname,x.rank,x.score]),[['本人',1,120],['同店乙',1,120],['同店丙',3,60]]);assert.equal(r.me,undefined);});
+ await test('both boards show registered avatars and fall back for missing or invalid files',async()=>{
+  collections.members[0].avatarFileID='cloud://test/member-avatars/avatar.png';
+  collections.members[1].avatarFileID='cloud://test/private/file.png';
+  for(const id of ['a','b'])visitDays(id,1);
+  for(const board of ['battle','charisma']){
+   const {rows}=await run({board});
+   assert.equal(rows.find(row=>row.nickname==='本人').avatarSrc,'https://avatars.example.test/avatar.png');
+   assert.equal(rows.find(row=>row.nickname==='同店乙').avatarSrc,'');
+  }
+ });
  await test('same-brand different-store is excluded',async()=>assert(!(await run({})).rows.some(x=>x.nickname==='分店用户')));
  await test('friends collection is not needed or read',async()=>{assert.equal(collections.member_friendships,undefined);await run({});assert(!reads.includes('member_friendships'));});
  await test('friend relation cannot add another-store member',async()=>{collections.member_friendships=[{memberA:'a',memberB:'d',status:'accepted',acceptedBy:['a','d']}];assert(!(await run({})).rows.some(x=>x.nickname==='分店用户'));});
@@ -137,7 +152,7 @@ let passed=0;async function test(name,fn){reset();await fn();passed++;console.lo
  await test('wrong AppID denied',async()=>{context.APPID='wrong';await assert.rejects(run({scope:'system'}),/APP_ID_MISMATCH/);});
  await test('missing login denied',async()=>{context.OPENID='';await assert.rejects(run({scope:'system'}),/UNAUTHENTICATED/);});
  await test('unknown board denied',async()=>assert.rejects(run({board:'unknown'}),/INVALID_BOARD/));
- await test('private identifiers and balances excluded from ranking rows',async()=>{for(const scope of ['store','system']){const r=await run({scope});r.rows.forEach(x=>assert.deepEqual(Object.keys(x).sort(),['key','nickname','rank','score']));assert.equal(r.me,undefined);assert(!JSON.stringify(r).includes('openid'));assert(!JSON.stringify(r).includes('rewardPoints'));}});
+ await test('private identifiers and balances excluded from ranking rows',async()=>{for(const scope of ['store','system']){const r=await run({scope});r.rows.forEach(x=>assert.deepEqual(Object.keys(x).sort(),['avatarSrc','key','nickname','rank','score']));assert.equal(r.me,undefined);assert(!JSON.stringify(r).includes('openid'));assert(!JSON.stringify(r).includes('rewardPoints'));}});
  await test('activity check-ins still count when the store collection has not been created',async()=>{
   delete collections.store_checkins;
   attend('a','one','2026-11-15');

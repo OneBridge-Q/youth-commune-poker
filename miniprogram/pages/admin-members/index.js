@@ -1,17 +1,17 @@
 function directoryErrorState(error){
  const detail=[error?.errCode,error?.errMsg,error?.message].filter(Boolean).join(' ');
  if(/FORBIDDEN|UNAUTHENTICATED/.test(detail)){
-  return {directoryRows:[],nextCursor:'',directoryError:'请用超级管理员账号登录后查看会员名单。'};
+  return {directoryRows:[],nextCursor:'',directoryError:'请用超级管理员账号登录后查看成员名单。'};
  }
- let message='会员名单加载失败，请重试。如果仍失败，请查看 adminProfile 云函数日志。';
+ let message='成员名单加载失败，请重试。如果仍失败，请查看 adminProfile 云函数日志。';
  if(/APP_ID_MISMATCH|INVALID_ENV|ENV_NOT_FOUND|非法的 env/i.test(detail)){
   message='请确认当前小程序连接的是公司的云开发环境。';
  }else if(/UNSUPPORTED_ACTION|FUNCTION_NOT_FOUND|FUNCTION_NOT_EXIST|function (?:not found|not exist)/i.test(detail)){
-  message='当前云环境的 adminProfile 未提供会员名单接口，请重新部署后重试。';
+  message='当前云环境的 adminProfile 未提供成员名单接口，请重新部署后重试。';
  }else if(/DIRECTORY_RESPONSE_INVALID/.test(detail)){
-  message='会员名单接口返回不完整，请确认已部署最新版 adminProfile。';
+  message='成员名单接口返回不完整，请确认已部署最新版 adminProfile。';
  }else if(/INDEX_NOT_FOUND|(?:no|missing|required|create).*index|index.*(?:missing|not found|required)|缺少索引|需要创建索引/i.test(detail)){
-  message='会员查询缺少数据库索引，请查看 adminProfile 云函数日志。';
+  message='成员查询缺少数据库索引，请查看 adminProfile 云函数日志。';
  }
  return {directoryError:message};
 }
@@ -22,7 +22,7 @@ Page({
  onLoad(options={}){
   if(options.mode!=='directory')return;
   this.setData({directory:true});
-  wx.setNavigationBarTitle({title:'注册会员'});
+  wx.setNavigationBarTitle({title:'Club成员'});
   this.loadDirectory();
  },
  refreshDirectory(){
@@ -60,7 +60,7 @@ Page({
  async search(){
   const keyword=this.data.keyword.trim();
   if(this.data.busy)return;
-  if(Array.from(keyword).length<2)return this.setData({error:'请输入会员的完整昵称。'});
+  if(Array.from(keyword).length<2)return this.setData({error:'请输入成员的完整昵称。'});
   this.setData({busy:true,error:''});
   try{
    const {result}=await wx.cloud.callFunction({name:'adminProfile',data:{action:'findCandidates',keyword}});
@@ -87,7 +87,7 @@ Page({
    if(!result||!result.appointed)throw Error('APPOINT_FAILED');
    this.setData({members:this.data.members.filter(m=>m.id!==memberId)});
    wx.showToast({title:'指派成功'});
-  }catch(e){this.setData({error:'指派失败，请重新搜索并确认该会员仍符合条件。'});}
+  }catch(e){this.setData({error:'指派失败，请重新搜索并确认该成员仍符合条件。'});}
   finally{this.setData({busy:false});}
  }
 });

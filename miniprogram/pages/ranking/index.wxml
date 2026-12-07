@@ -1,4 +1,4 @@
-<view class="ranking-head"><view class="board-title">本店天梯榜</view></view>
+<view class="ranking-head"><view class="board-title">红圈Club天梯榜</view></view>
 <view class="board-tabs">
  <button class="board-tab {{board==='battle'?'active':''}}" data-board="battle" bindtap="chooseBoard">战力榜</button>
  <button class="board-tab {{board==='charisma'?'active':''}}" data-board="charisma" bindtap="chooseBoard">魅力榜</button>
@@ -7,7 +7,7 @@
  <text class="period-title">{{board==='battle'?'战力长期累计':(period?period.label:'本季度魅力值')}}</text>
  <text wx:if="{{board==='charisma'}}" class="period-note">按本季度签到天数排名</text>
 </view>
-<view wx:if="{{loading}}" class="state-panel">正在加载本店排名…</view>
+<view wx:if="{{loading}}" class="state-panel">正在加载排名…</view>
 <view wx:elif="{{error}}" class="state-panel">
  <view class="error-text">{{error}}</view>
  <button wx:if="{{needsRegister}}" class="state-button" bindtap="register">加入红圈</button>
@@ -15,15 +15,20 @@
 </view>
 <block wx:else>
  <view class="list-card">
-  <view class="list-heading"><text class="position">排名</text><text class="name-column">本店会员</text><text>{{board==='battle'?'战力值':'签到天数'}}</text></view>
+  <view class="list-heading"><text class="position">排名</text><text class="name-column">Club成员</text><text>{{board==='battle'?'战力值':'签到天数'}}</text></view>
   <view wx:for="{{rows}}" wx:key="key" class="rank-row">
    <view class="position"><text class="rank-number {{item.rank<=3?'leading rank-'+item.rank:''}}">{{item.rank}}</text></view>
-   <view class="name-column">{{item.nickname}}</view>
+   <view class="name-column member-cell">
+    <image wx:if="{{item.avatarSrc}}" class="rank-avatar" src="{{item.avatarSrc}}" mode="aspectFill"
+      lazy-load data-index="{{index}}" data-src="{{item.avatarSrc}}" binderror="onAvatarError"/>
+    <view wx:else class="rank-avatar avatar-placeholder">圈</view>
+    <text class="member-nickname">{{item.nickname}}</text>
+   </view>
    <text class="value">{{item.score}}</text>
   </view>
   <view wx:if="{{!rows.length}}" class="empty-message">
    <view class="empty-ring"></view>
-   <view class="empty-title">{{board==='battle'?'本店暂未有会员上榜':'本季度暂无有效签到'}}</view>
+   <view class="empty-title">{{board==='battle'?'暂无Club成员上榜':'本季度暂无有效签到'}}</view>
   </view>
  </view>
  <view wx:if="{{loadingMore}}" class="board-footnote">正在加载更多…</view>
@@ -31,5 +36,5 @@
   <view class="error-text">{{moreError}}</view>
   <button class="state-button" bindtap="loadMore">重试</button>
  </view>
- <view wx:elif="{{rows.length&&nextOffset===null}}" class="board-footnote">已显示全部上榜会员 · 同分并列</view>
+ <view wx:elif="{{rows.length&&nextOffset===null}}" class="board-footnote">已显示全部上榜成员 · 同分并列</view>
 </block>

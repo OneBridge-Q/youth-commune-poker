@@ -67,7 +67,7 @@ async function awardPlacement(db, actorId, activityId, memberId, place, coChampi
   const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
   await tx.collection('activities').doc(activityId).update({ data: { [slot]: { awardId, memberId } } });
   await tx.collection('champion_awards').doc(awardId).set({ data: {
-   activityId, memberId, memberName: member.nickname || '会员', storeId: activity.storeId,
+   activityId, memberId, memberName: member.nickname || 'Club成员', storeId: activity.storeId,
    eventName: activity.title, competitionType: 'sng', place, coChampion, points, isTest: false,
    status: 'verified', source: 'sng_placement', createdBy: actorId, reviewedBy: actorId,
    certificateId: 'RC-' + awardId.slice(4, 20).toUpperCase(),

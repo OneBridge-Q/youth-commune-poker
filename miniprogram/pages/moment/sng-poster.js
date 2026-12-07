@@ -65,7 +65,7 @@ async function draw(canvas,item,details){
  ctx.textBaseline='middle';
  ctx.textAlign='left';
  ctx.font='51px sans-serif';
- ctx.fillText(String(item.nickname||'会员'),x+6,y+h/2,w-12);
+ ctx.fillText(String(item.nickname||'成员'),x+6,y+h/2,w-12);
  ctx.textAlign='center';
  template.scores.forEach(([cx,cy],index)=>{
   const score=index===0?details.skill:details.charisma;

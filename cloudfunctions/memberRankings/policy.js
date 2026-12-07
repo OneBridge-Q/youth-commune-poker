@@ -36,7 +36,7 @@ function publicRows(rows, memberId, offset = 0, firstRank = offset + 1) {
     if (score !== lastScore) rank = index === 0 ? firstRank : offset + index + 1;
     lastScore = score;
     return { key: 'row-' + (offset + index), rank, score,
-      nickname: typeof row.nickname === 'string' && row.nickname.trim() ? Array.from(row.nickname).slice(0,32).join('') : '会员',
+      nickname: typeof row.nickname === 'string' && row.nickname.trim() ? Array.from(row.nickname).slice(0,32).join('') : 'Club成员',
       isMe: row._id === memberId };
   });
 }

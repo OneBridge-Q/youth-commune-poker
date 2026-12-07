@@ -6,7 +6,7 @@ Page({
   page.setData({loading:true,error:'',avatarSrc:'',profile:null,summary:null,timeline:[],partial:false});
   wx.cloud.callFunction({name:'memberGrowth'}).then(function(r){
    if(seq!==page._seq)return;var data=r.result||{};
-   if(!data.registered){page.setData({loading:false,error:'请先注册成为青年公社会员'});return;}
+   if(!data.registered){page.setData({loading:false,error:'请先注册成为Club成员'});return;}
    var flags=data.partial||{};
    page.setData({loading:false,profile:data.profile||{},summary:data.summary||{},timeline:data.timeline||[],partial:Object.keys(flags).some(function(k){return flags[k]===true;})});
    if(data.profile&&data.profile.avatarFileID){

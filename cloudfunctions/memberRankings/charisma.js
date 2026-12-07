@@ -61,8 +61,8 @@ async function charismaRows(db, period, selection) {
   for (let i = 0; i < members.length; i += BATCH_SIZE) {
     const filter = { _id: cmd.in(members.slice(i, i + BATCH_SIZE)) };
     if (selection.scope === 'store') filter.storeId = selection.storeId;
-    await scan(db, 'members', cmd.and([filter, visibleFilter(cmd)]), { nickname: true }, member => {
-      rows.push({ _id: member._id, nickname: member.nickname, score: memberDays.get(member._id).size });
+    await scan(db, 'members', cmd.and([filter, visibleFilter(cmd)]), { nickname: true, avatarFileID: true }, member => {
+      rows.push({ _id: member._id, nickname: member.nickname, avatarFileID: member.avatarFileID, score: memberDays.get(member._id).size });
     });
   }
   return rows.sort((a, b) => b.score - a.score || (a._id < b._id ? -1 : a._id > b._id ? 1 : 0));

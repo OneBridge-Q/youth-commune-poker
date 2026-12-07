@@ -1,5 +1,5 @@
 <block wx:if="{{mode==='create'||mode==='edit'}}">
-<view class="card"><view class="heading">{{mode==='edit'?'编辑活动':'发布一场红圈活动'}}</view><view class="muted">{{mode==='edit'?'已报名会员仍保留报名记录。':'先创建草稿，确认信息后再发布。'}}</view></view>
+<view class="card"><view class="heading">{{mode==='edit'?'编辑活动':'发布一场红圈活动'}}</view><view class="muted">{{mode==='edit'?'已报名成员仍保留报名记录。':'先创建草稿，确认信息后再发布。'}}</view></view>
 <view wx:if="{{loading}}" class="card">加载中…</view><view wx:elif="{{error}}" class="card">{{error}}</view><view wx:else class="card">
  <view class="label">活动名称</view><input disabled="{{busy}}" value="{{title}}" bindinput="onTitle" maxlength="60" placeholder="例如：硬件产品分享会"/>
  <view class="label">活动分类</view><picker disabled="{{busy}}" mode="selector" range="{{categories}}" value="{{categoryIndex}}" bindchange="onCategory"><view class="pick">{{categories[categoryIndex]}} ▼</view></picker>

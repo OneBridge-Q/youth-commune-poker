@@ -29,7 +29,7 @@ exports.main = async (event={}) => {
     registered: Boolean(member),
     member: member ? {
       closureRequested: Boolean(member.accountClosureRequestedAt),
-      nickname: member.nickname || '会员',
+      nickname: member.nickname || 'Club成员',
       avatarFileID: member.avatarFileID || '',
       memberNo: member.memberNo || '',
       skillPoints: member.skillPoints || 0,
