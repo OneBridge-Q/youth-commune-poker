@@ -1,7 +1,16 @@
 <view class="ranking-head"><view class="board-title">红圈Club天梯榜</view></view>
+<view wx:if="{{timelinePreview}}" class="state-panel">
+ <view class="period-title">{{board==='battle'?'战力榜':'魅力榜'}}</view>
+ <view>点击「前往小程序」查看最新排名。</view>
+</view>
+<block wx:else>
 <view class="board-tabs">
  <button class="board-tab {{board==='battle'?'active':''}}" data-board="battle" bindtap="chooseBoard">战力榜</button>
  <button class="board-tab {{board==='charisma'?'active':''}}" data-board="charisma" bindtap="chooseBoard">魅力榜</button>
+</view>
+<view class="ranking-share-actions">
+ <button open-type="share" class="ranking-share-button">分享给好友</button>
+ <button bindtap="shareTimelineHint" class="ranking-share-button">分享到朋友圈</button>
 </view>
 <view class="period-strip">
  <text class="period-title">{{board==='battle'?'战力长期累计':(period?period.label:'本季度魅力值')}}</text>
@@ -37,4 +46,5 @@
   <button class="state-button" bindtap="loadMore">重试</button>
  </view>
  <view wx:elif="{{rows.length&&nextOffset===null}}" class="board-footnote">已显示全部上榜成员 · 同分并列</view>
+</block>
 </block>

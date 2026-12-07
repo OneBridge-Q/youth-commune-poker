@@ -18,3 +18,7 @@ page{background:#FAF8F6;color:#282320}.ranking-head{padding:42rpx 30rpx 26rpx}.b
 .rank-avatar{width:64rpx;height:64rpx;border-radius:50%;flex:none}
 .avatar-placeholder{display:flex;align-items:center;justify-content:center;background:#FBEFF1;color:#92364B;font-size:26rpx;font-weight:700}
 .member-nickname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.ranking-share-actions{display:flex;justify-content:flex-end;gap:12rpx;padding:16rpx 30rpx 0}
+.ranking-share-button{margin:0;padding:0 20rpx;line-height:64rpx;font-size:24rpx;color:#832138;background:#FFFDF9;border:2rpx solid #E8DADB;border-radius:16rpx}
+.ranking-share-button::after{border:0}

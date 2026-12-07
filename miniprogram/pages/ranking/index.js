@@ -1,7 +1,30 @@
+const RANKING_PATH='/pages/ranking/index';
+const SHARE_IMAGE='/assets/posters/ranking-share.png';
+const BOARD_LABELS={battle:'战力榜',charisma:'魅力榜'};
+
 Page({
  data:{board:'battle',loading:true,error:'',needsRegister:false,rows:[],scope:'store',storeId:'',
-  period:null,nextOffset:null,loadingMore:false,moreError:''},
- onShow(){this.load();},
+  period:null,nextOffset:null,loadingMore:false,moreError:'',timelinePreview:false},
+ onLoad(options){
+  const entry=wx.getEnterOptionsSync?wx.getEnterOptionsSync():wx.getLaunchOptionsSync?.();
+  const timelinePreview=entry?.scene===1154;
+  this.setData({board:options?.board==='charisma'?'charisma':'battle',timelinePreview});
+  if(!timelinePreview&&wx.showShareMenu){
+   wx.showShareMenu({menus:['shareAppMessage','shareTimeline']});
+  }
+ },
+ onShow(){if(!this.data.timelinePreview)this.load();},
+ onShareAppMessage(){
+  const {board}=this.data;
+  return {title:'红圈Club · '+BOARD_LABELS[board],path:RANKING_PATH+'?board='+board,imageUrl:SHARE_IMAGE};
+ },
+ onShareTimeline(){
+  const {board}=this.data;
+  return {title:'红圈Club · '+BOARD_LABELS[board],query:'board='+board,imageUrl:SHARE_IMAGE};
+ },
+ shareTimelineHint(){
+  wx.showModal({title:'分享到朋友圈',content:'点击右上角「···」，选择「分享到朋友圈」。',showCancel:false});
+ },
  onHide(){this._seq=(this._seq||0)+1;},
  onUnload(){this._seq=(this._seq||0)+1;},
  onReachBottom(){this.loadMore();},
