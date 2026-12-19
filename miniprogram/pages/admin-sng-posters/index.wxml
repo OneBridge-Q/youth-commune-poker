@@ -1,0 +1,23 @@
+<view class="card">
+ <view class="heading">{{activityTitle||'本场荣誉海报'}}</view>
+ <view class="muted">每位获奖会员单独生成一张海报。仅使用该会员授权资料及获奖时的积分快照，可预览或保存到相册，不会自动发布。</view>
+ <button bindtap="generate" loading="{{loading}}" disabled="{{loading||busy}}" style="margin-top:20rpx">{{loading?'正在生成…':'重新核验并生成'}}</button>
+ <button bindtap="saveAll" loading="{{busy}}" disabled="{{loading||busy||!readyCount}}" type="primary" style="margin-top:16rpx">保存全部可用海报（{{readyCount}}）</button>
+ <view wx:if="{{error}}" class="muted" style="margin-top:16rpx">{{error}}</view>
+ <view wx:if="{{!loading&&!error&&!rows.length&&!skipped.length}}" class="muted">本场尚无可生成的赛果。</view>
+</view>
+<canvas type="2d" id="batchCanvas" class="batch-canvas"></canvas>
+<view wx:for="{{rows}}" wx:key="id" class="card poster-card">
+ <view class="heading poster-title">{{item.label}} · {{item.nickname}}</view>
+ <view class="muted">获奖时战力 {{item.skill}} · 魅力 {{item.charisma}}</view>
+ <image wx:if="{{item.path}}" class="poster-preview" src="{{item.path}}" mode="widthFix" />
+ <view wx:if="{{item.error}}" class="muted">{{item.error}}</view>
+ <view class="poster-actions">
+  <button data-id="{{item.id}}" bindtap="preview" disabled="{{loading||busy||!item.path}}">预览</button>
+  <button data-id="{{item.id}}" bindtap="saveOne" disabled="{{loading||busy||!item.path}}">保存</button>
+ </view>
+</view>
+<view wx:if="{{skipped.length}}" class="card">
+ <view class="heading poster-title">未生成</view>
+ <view wx:for="{{skipped}}" wx:key="slot" class="muted" style="margin-top:12rpx">{{item.label}}：{{item.message}}</view>
+</view>

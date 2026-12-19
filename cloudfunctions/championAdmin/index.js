@@ -1,5 +1,6 @@
 const {findMember,APP_ID}=require('./memberLookup');
-const {awardPlacement,voidPlacement,trophy,restoreEliminations,PLACEMENT_SLOTS}=require('./placements');
+const {adminPosterBatch}=require('./adminPosters');
+const {awardPlacement,voidPlacement,trophy,placementLabel,restoreEliminations,PLACEMENT_SLOTS}=require('./placements');
 const cloud=require('wx-server-sdk');cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});const db=cloud.database({throwOnNotFound:false});
 function dateLabel(value){
  const time=new Date(value).getTime();
@@ -13,11 +14,18 @@ exports.main=async(event={})=>{
  if(actor.status&&actor.status!=='active')throw Error('FORBIDDEN');
  const isRoot=actor.role==='superadmin',action=event.action;
  if(action!=='mine'&&!['admin','superadmin'].includes(actor.role))throw Error('FORBIDDEN');
+ if(action==='posterBatch')return adminPosterBatch(db,actor,event.activityId);
  if(action==='recordElimination')throw Error('ELIMINATION_SCORING_DISABLED');
  if(action==='restoreEliminations'){
   if(!isRoot)throw Error('SUPERADMIN_REQUIRED');
   if(event.cursor!==undefined&&!valid(event.cursor))throw Error('INVALID_INPUT');
   return restoreEliminations(db,actor._id,event.cursor);
+ }
+ // Separate action: an older cloud deployment must reject the new request instead of
+ // silently interpreting a runner-up partner as the primary runner-up.
+ if(action==='awardRunnerUpPartner'){
+  if(!valid(event.activityId)||!valid(event.memberId))throw Error('INVALID_INPUT');
+  return awardPlacement(db,actor._id,event.activityId,event.memberId,2,false,true);
  }
  if(action==='awardPlacement'){
   if(!valid(event.activityId)||!valid(event.memberId))throw Error('INVALID_INPUT');
@@ -40,7 +48,7 @@ exports.main=async(event={})=>{
    rows=q.data;
   }
   return {isSuperAdmin:isRoot,records:rows.map(x=>({id:x._id,memberId:x.memberId,eventName:x.eventName,memberName:x.memberName||'',
-   trophy:trophy(x),placement:x.source==='sng_placement',status:x.status,certificateId:x.certificateId||'',isTest:x.isTest===true}))};
+   trophy:trophy(x),placementLabel:x.source==='sng_placement'?placementLabel(x):'',placement:x.source==='sng_placement',status:x.status,certificateId:x.certificateId||'',isTest:x.isTest===true}))};
  }
  if(action==='mine'){
   const offset=event.offset===undefined?0:event.offset;

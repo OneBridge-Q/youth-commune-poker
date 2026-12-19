@@ -4,7 +4,20 @@ const { countVisitDays } = require('./awardVisitDays');
 const POINTS = { 1: 3, 2: 1 };
 const SLOTS = { 1: 'firstPlacement', 2: 'secondPlacement' };
 const CO_CHAMPION_SLOT = 'coChampionPlacement';
-const PLACEMENT_SLOTS = [SLOTS[1], CO_CHAMPION_SLOT, SLOTS[2]];
+const CO_RUNNER_UP_SLOT = 'coRunnerUpPlacement';
+const PLACEMENT_SLOTS = [SLOTS[1], CO_CHAMPION_SLOT, SLOTS[2], CO_RUNNER_UP_SLOT];
+
+function placementSlot(place, coChampion = false, coRunnerUp = false) {
+ if ((place !== 1 && place !== 2) ||
+     typeof coChampion !== 'boolean' || typeof coRunnerUp !== 'boolean' ||
+     (coChampion && place !== 1) || (coRunnerUp && place !== 2)) return null;
+ return coChampion ? CO_CHAMPION_SLOT : coRunnerUp ? CO_RUNNER_UP_SLOT : SLOTS[place];
+}
+
+function placementLabel(record) {
+ if (record.place === 2) return record.coRunnerUp === true ? '亚军搭档' : '亚军';
+ return record.coChampion === true ? '冠军搭档' : '冠军';
+}
 
 function trophy(record) {
  const type = { sng: '单场SNG', weekly: '周赛', monthly: '月赛' }[record.competitionType];
@@ -48,11 +61,9 @@ async function checkedInMember(tx, activity, activityId, memberId) {
  return member;
 }
 
-async function awardPlacement(db, actorId, activityId, memberId, place, coChampion = false) {
- if ((place !== 1 && place !== 2) || typeof coChampion !== 'boolean' || (coChampion && place !== 1)) {
-  throw Error('INVALID_INPUT');
- }
- const slot = coChampion ? CO_CHAMPION_SLOT : SLOTS[place];
+async function awardPlacement(db, actorId, activityId, memberId, place, coChampion = false, coRunnerUp = false) {
+ const slot = placementSlot(place, coChampion, coRunnerUp);
+ if (!slot) throw Error('INVALID_INPUT');
  const awardId = 'sng_' + crypto.randomBytes(16).toString('hex');
  return db.runTransaction(async tx => {
   const activity = await eligibleActivity(tx, actorId, activityId);
@@ -70,7 +81,7 @@ async function awardPlacement(db, actorId, activityId, memberId, place, coChampi
   await tx.collection('activities').doc(activityId).update({ data: { [slot]: { awardId, memberId } } });
   await tx.collection('champion_awards').doc(awardId).set({ data: {
    activityId, memberId, memberName: member.nickname || 'Club成员', storeId: activity.storeId,
-   eventName: activity.title, competitionType: 'sng', place, coChampion, points, posterScores, isTest: false,
+   eventName: activity.title, competitionType: 'sng', place, coChampion, coRunnerUp, points, posterScores, isTest: false,
    status: 'verified', source: 'sng_placement', createdBy: actorId, reviewedBy: actorId,
    certificateId: 'RC-' + awardId.slice(4, 20).toUpperCase(),
    awardedAt: now, createdAt: now, reviewedAt: now, updatedAt: now
@@ -88,8 +99,9 @@ async function voidPlacement(db, actorId, awardId) {
   if (award.status === 'voided') return { id: awardId, status: 'voided' };
 
   const activity = await get(tx, 'activities', award.activityId);
-  const slot = award.coChampion === true ? CO_CHAMPION_SLOT : SLOTS[award.place];
-  if (!activity || !slot || !activity[slot] || activity[slot].awardId !== awardId || award.status !== 'verified') {
+  const slot = placementSlot(award.place, award.coChampion === true, award.coRunnerUp === true);
+  if (!activity || activity.storeId !== award.storeId || !slot || !activity[slot] ||
+      activity[slot].awardId !== awardId || activity[slot].memberId !== award.memberId || award.status !== 'verified') {
    throw Error('INVALID_TRANSITION');
   }
   const member = await get(tx, 'members', award.memberId);
@@ -155,4 +167,4 @@ async function restoreEliminations(db, actorId, cursor) {
  return { restored, missing, nextCursor: data.length === batchSize ? data[data.length - 1]._id : null };
 }
 
-module.exports = { awardPlacement, voidPlacement, trophy, restoreEliminations, restoreActivityEliminations, PLACEMENT_SLOTS };
+module.exports = { awardPlacement, voidPlacement, trophy, placementLabel, restoreEliminations, restoreActivityEliminations, PLACEMENT_SLOTS };

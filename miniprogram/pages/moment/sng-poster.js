@@ -18,6 +18,12 @@ async function loadMemberDetails(){
  return {avatar:await avatarImage(home?.result?.member?.avatarFileID)};
 }
 
+async function loadAwardMemberDetails(fileID){
+ const avatar=await avatarImage(fileID);
+ if(!avatar||!avatar.path||!(avatar.width>0)||!(avatar.height>0))throw Error('AVATAR_UNAVAILABLE');
+ return {avatar,strict:true};
+}
+
 function loadImage(canvas,src){
  return new Promise((resolve,reject)=>{
   const image=canvas.createImage();
@@ -28,10 +34,12 @@ function loadImage(canvas,src){
 }
 
 async function draw(canvas,item,details){
+ if(details.strict&&(![1,2].includes(item.place)||!details.avatar||!item.nickname||
+  ![item.posterScores?.skill,item.posterScores?.charisma].every(n=>Number.isSafeInteger(n)&&n>=0)))throw Error('INVALID_POSTER');
  const template=TEMPLATES[item.place]||TEMPLATES[1];
  const [background,avatar]=await Promise.all([
   loadImage(canvas,'/assets/posters/'+template.file+'.jpg'),
-  details.avatar?loadImage(canvas,details.avatar.path).catch(()=>null):null
+  details.avatar?(details.strict?loadImage(canvas,details.avatar.path):loadImage(canvas,details.avatar.path).catch(()=>null)):null
  ]);
  // Render at export size so small QR modules survive the preview layout.
  canvas.width=WIDTH;
@@ -70,4 +78,4 @@ async function draw(canvas,item,details){
  });
 }
 
-module.exports={draw,loadMemberDetails,WIDTH,HEIGHT};
+module.exports={draw,loadMemberDetails,loadAwardMemberDetails,WIDTH,HEIGHT};

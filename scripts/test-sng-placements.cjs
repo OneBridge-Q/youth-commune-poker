@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { awardScores } = require('../cloudfunctions/momentDetail/awardScores');
-const { awardPlacement, voidPlacement, trophy, restoreActivityEliminations } = require('../cloudfunctions/championAdmin/placements');
+const { awardPlacement, voidPlacement, trophy, placementLabel, restoreActivityEliminations } = require('../cloudfunctions/championAdmin/placements');
 
 const activity = { title: '红圈SNG', status: 'published', storeId: 'store', startsAt: new Date(0) };
 const signupId = member => 'as_' + createHash('sha256').update('event:' + member).digest('hex').slice(0, 36);
@@ -107,6 +107,42 @@ async function test() {
  assert.equal(trophy(records.champion_awards[coChampion.id]), '单场SNG冠军奖杯');
  assert.deepEqual(await awardPlacement(db, 'admin', 'event', 'b', 1, true),
   { id: coChampion.id, unchanged: true });
+ // Four separate award slots: champion, champion partner, runner-up, runner-up partner.
+ records.members.d = { storeId: 'store', skillPoints: 12 };
+ await assert.rejects(awardPlacement(db, 'admin', 'event', 'd', 2, false, true), /CHECK_IN_REQUIRED/);
+ records.activity_signups[signupId('c')] = signup('c');
+ records.activity_signups[signupId('d')] = signup('d');
+ const runner = await award('c', 2);
+ await assert.rejects(awardPlacement(db, 'other', 'event', 'd', 2, false, true), /WRONG_STORE/);
+ await assert.rejects(awardPlacement(db, 'admin', 'event', 'd', 1, false, true), /INVALID_INPUT/);
+ await assert.rejects(awardPlacement(db, 'admin', 'event', 'd', 2, true, true), /INVALID_INPUT/);
+ await assert.rejects(awardPlacement(db, 'admin', 'event', 'c', 2, false, true), /PLACEMENT_TAKEN/);
+ const runnerPartner = await awardPlacement(db, 'admin', 'event', 'd', 2, false, true);
+ assert.equal(runnerPartner.points, 1);
+ assert.equal(records.members.d.skillPoints, 13);
+ const partnerAward = records.champion_awards[runnerPartner.id];
+ assert.equal(partnerAward.place, 2);
+ assert.equal(partnerAward.coRunnerUp, true);
+ assert.equal(partnerAward.coChampion, false);
+ assert.equal(trophy(partnerAward), '单场SNG亚军奖杯');
+ assert.equal(placementLabel(partnerAward), '亚军搭档');
+ assert.deepEqual(partnerAward.posterScores, { skill: 13, charisma: 1 });
+ assert.equal(records.activities.event.coRunnerUpPlacement.awardId, runnerPartner.id);
+ assert.equal(records.activities.event.secondPlacement.awardId, runner.id);
+ assert.deepEqual(await awardPlacement(db, 'admin', 'event', 'd', 2, false, true),
+  { id: runnerPartner.id, unchanged: true });
+ assert.equal(records.members.d.skillPoints, 13);
+ await assert.rejects(awardPlacement(db, 'admin', 'event', 'a', 2, false, true), /PLACEMENT_TAKEN/);
+ await assert.rejects(voidPlacement(db, 'other', runnerPartner.id), /WRONG_STORE/);
+ await voidPlacement(db, 'admin', runnerPartner.id);
+ await voidPlacement(db, 'admin', runnerPartner.id);
+ assert.equal(records.members.d.skillPoints, 12);
+ assert.equal(records.activities.event.coRunnerUpPlacement, undefined);
+ assert.equal(records.activities.event.secondPlacement.awardId, runner.id);
+ assert.equal(records.members.c.skillPoints, 1);
+ assert.equal(records.champion_awards[runnerPartner.id].status, 'voided');
+ assert.deepEqual(records.champion_awards[runnerPartner.id].posterScores, { skill: 13, charisma: 1 });
+ console.log('PASS runner-up partner: separate slot, +1 snapshot, idempotency, duplicate/store/sign-in checks, independent revocation');
  records.members.b.skillPoints -= 1;
  records.activities.event.skillEliminations = [
   { memberId: 'b', points: -1 }, { memberId: 'deleted', points: -1 },

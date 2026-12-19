@@ -1,4 +1,4 @@
-<view class="card"><view class="heading">SNG赛果与奖杯</view><view class="muted">为已签到的成员发放奖杯。双人冠军请选择「冠军」和「冠军搭档」各录入一人。</view></view>
+<view class="card"><view class="heading">SNG赛果与奖杯</view><view class="muted">为已签到的成员发放奖杯。双人赛请分别录入「冠军」「冠军搭档」「亚军」「亚军搭档」。每位成员只能获得本场一个名次。</view></view>
 <view class="card">
  <picker range="{{activityLabels}}" value="{{activityIndex<0?0:activityIndex}}" bindchange="chooseActivity" disabled="{{!activities.length||busy}}">
   <view class="row"><text>活动</text><text>{{activityLabels[activityIndex]||'选择正式活动'}} ›</text></view>
@@ -18,9 +18,11 @@
 </view>
 <view wx:if="{{activityIndex>=0}}" class="card">
  <view class="heading">本场已发放奖杯</view>
+ <button bindtap="openBatchPosters" disabled="{{busy||placementError||!placements.length}}" style="margin-top:16rpx">批量生成冠亚军海报</button>
+ <view class="muted">仅生成已认证、已授权的独立海报；不发放奖杯，不结算积分。</view>
  <view wx:if="{{placementError}}" class="muted" bindtap="refreshPlacements">赛果加载失败，点击重试</view>
  <view wx:for="{{placements}}" wx:key="id" class="row">
-  <text>{{item.trophy}} · {{item.memberName}}</text>
+  <text>{{item.placementLabel||item.trophy}} · {{item.memberName}}</text>
   <button size="mini" data-id="{{item.id}}" data-decision="voided" bindtap="review">撤销</button>
  </view>
 </view>

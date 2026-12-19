@@ -2,16 +2,17 @@ const {loadStoreCode,storeCodeError}=require('../../utils/store-check-in');
 const SIGNED_OUT='redcircle:signed-out';
 function displayScore(value){return typeof value==='number'&&isFinite(value)?String(value):'0';}
 Page({
- data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,memberCount:null,adminExpanded:false,rewardExpanded:false,champions:[],championPreview:[],showAllChampions:false,championsLoading:false,championsError:''},
+ data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,adminAccessError:'',memberCount:null,adminExpanded:false,rewardExpanded:false,champions:[],championPreview:[],showAllChampions:false,championsLoading:false,championsError:''},
  onLoad:function(){wx.setNavigationBarTitle({title:'我的 · 红圈青年'});},
  onShow:function(){this.loadProfile();},
  onHide:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
  onUnload:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
  loadProfile:function(){
   var page=this,seq=(page._seq||0)+1;page._seq=seq;
-  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],championsLoading:false,championNextOffset:0,championsError:''});
+  clearTimeout(page._codeTimer);
+  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,adminAccessError:'',memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],championsLoading:false,championNextOffset:0,championsError:''});
   if(wx.getStorageSync(SIGNED_OUT)){
-   page.setData({loading:false,signedOut:true});
+   page.setData({loading:false,signedOut:true,adminExpanded:false});
    return;
   }
   page.setData({signedOut:false});
@@ -30,9 +31,16 @@ Page({
    wx.cloud.callFunction({name:'adminProfile'}).then(function(r){if(seq!==page._seq)return;
     const isAdmin=!!(r.result&&['admin','superadmin'].includes(r.result.role));
     const isSuperAdmin=isAdmin&&r.result.role==='superadmin';
-    page.setData({isAdmin,isSuperAdmin});
-    if(isSuperAdmin&&page.data.adminExpanded)page.loadAdminCode();
-    if(isSuperAdmin)page.loadMemberCount(seq);}).catch(function(){if(seq===page._seq)page.setData({isAdmin:false});});
+    page.setData({isAdmin,isSuperAdmin,adminAccessError:'',...(!isAdmin?{adminExpanded:false}:{})});
+    if(isAdmin&&page.data.adminExpanded)page.loadAdminCode();
+    if(isSuperAdmin)page.loadMemberCount(seq);
+   }).catch(function(error){
+    if(seq!==page._seq)return;
+    // FORBIDDEN is the normal response for a non-admin; transport/deployment errors are retriable.
+    const detail=[error?.errCode,error?.errMsg,error?.message].filter(Boolean).join(' ');
+    page.setData({isAdmin:false,isSuperAdmin:false,adminExpanded:false,adminCode:'',memberCount:null,
+     adminAccessError:/FORBIDDEN/.test(detail)?'':'管理权限检查失败，点击重新检查'});
+   });
   }).catch(function(){if(seq===page._seq)page.setData({loading:false,error:'个人资料暂未加载，请重试。',isAdmin:false});});
  },
  loadMemberCount:function(seq){
@@ -43,16 +51,17 @@ Page({
   }).catch(()=>{/* The directory remains available when the count fails. */});
  },
  async loadAdminCode(){
+  if(!this.data.isAdmin||!this.data.adminExpanded)return;
   const seq=this._seq;
   this.setData({adminCode:'',adminCodeError:false});
   try{
    const {day,filePath}=await loadStoreCode();
-   if(seq!==this._seq)return;
+   if(seq!==this._seq||!this.data.isAdmin||!this.data.adminExpanded)return;
    this.setData({adminCode:filePath,adminCodeDay:day});
    clearTimeout(this._codeTimer);
    const expires=Date.parse(day+'T00:00:00+08:00')+86400000;
    this._codeTimer=setTimeout(()=>this.loadAdminCode(),Math.max(1000,expires-Date.now()+1000));
-  }catch(e){if(seq===this._seq)this.setData({adminCodeError:storeCodeError(e)});}
+  }catch(e){if(seq===this._seq&&this.data.isAdmin&&this.data.adminExpanded)this.setData({adminCodeError:storeCodeError(e)});}
  },
  onAdminCodeImageError(){
   if(this.data.adminCode)this.setData({adminCode:'',adminCodeError:storeCodeError(Error('STORE_QR_IMAGE_LOAD_FAILED'))});
@@ -85,10 +94,11 @@ Page({
  retryChampions:function(){this.loadChampions(this._seq);},
  toggleChampions:function(){var show=!this.data.showAllChampions;this.setData({showAllChampions:show,championPreview:show?this.data.champions:this.data.champions.slice(0,3)});},
  toggleAdmin:function(){
-  if(!this.data.isSuperAdmin)return;
+  if(!this.data.isAdmin)return;
   const adminExpanded=!this.data.adminExpanded;
   this.setData({adminExpanded});
   if(adminExpanded&&!this.data.adminCode)this.loadAdminCode();
+  if(!adminExpanded){clearTimeout(this._codeTimer);this.setData({adminCode:'',adminCodeError:false});}
  },
  onAvatarError:function(){this.setData({avatarSrc:''});},
  signIn:function(){

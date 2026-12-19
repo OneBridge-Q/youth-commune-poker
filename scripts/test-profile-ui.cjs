@@ -10,7 +10,7 @@ function pageAt(name,replies){
  return{page:definition,calls,nav,previews};
 }
 const tick=async()=>{for(let i=0;i<8;i++)await new Promise(r=>setImmediate(r));};
-let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')&&!n.startsWith('ranking'))return;await f();passed++;console.log('PASS '+n);}
+let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')&&!n.startsWith('ranking'))return;if(process.argv.includes('--admin-only')&&!/superadmin count|store admin|ordinary member and revoked admin|admin permission|recap photos precede copy/.test(n))return;await f();passed++;console.log('PASS '+n);}
 (async()=>{
  await test('scores and superadmin count load into their respective sections',async()=>{
   const x=pageAt('profile',o=>Promise.resolve({result:o.name==='memberHome'
@@ -32,6 +32,35 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
   assert.equal(x.page.data.isAdmin,true);
   assert.equal(x.page.data.isSuperAdmin,false);
   assert(!x.calls.some(o=>o.data&&o.data.action==='memberCount'));
+ });
+ await test('store admin can expand workbench without superadmin role',async()=>{
+  const x=pageAt('profile',o=>Promise.resolve({result:o.name==='memberHome'?{registered:true,member:{}}:o.name==='adminProfile'?{role:'admin'}:{records:[]}}));
+  let codes=0;x.page.loadAdminCode=()=>{codes++;};
+  x.page.onShow();await tick();
+  assert.equal(x.page.data.isAdmin,true);assert.equal(x.page.data.isSuperAdmin,false);
+  x.page.toggleAdmin();assert.equal(x.page.data.adminExpanded,true);assert.equal(codes,1);
+  assert(!x.calls.some(o=>o.data&&o.data.action==='memberCount'));
+  x.page.toggleAdmin();assert.equal(x.page.data.adminExpanded,false);
+ });
+ await test('ordinary member and revoked admin cannot open workbench',async()=>{
+  let role='admin';
+  const x=pageAt('profile',o=>o.name==='memberHome'?Promise.resolve({result:{registered:true,member:{}}}):
+   o.name==='adminProfile'?(role==='admin'?Promise.resolve({result:{role}}):Promise.reject(Error('FORBIDDEN'))):Promise.resolve({result:{}}));
+  x.page.loadAdminCode=()=>{};
+  x.page.onShow();await tick();x.page.toggleAdmin();assert.equal(x.page.data.adminExpanded,true);
+  role='member';x.page.onShow();await tick();
+  assert.equal(x.page.data.isAdmin,false);assert.equal(x.page.data.isSuperAdmin,false);
+  assert.equal(x.page.data.adminExpanded,false);assert.equal(x.page.data.adminAccessError,'');
+  x.page.toggleAdmin();assert.equal(x.page.data.adminExpanded,false);
+ });
+ await test('admin permission check transport failure is retriable, not a silent role downgrade',async()=>{
+  let fail=true;
+  const x=pageAt('profile',o=>o.name==='memberHome'?Promise.resolve({result:{registered:true,member:{}}}):
+   o.name==='adminProfile'?(fail?Promise.reject(Error('NETWORK_ERROR')):Promise.resolve({result:{role:'admin'}})):Promise.resolve({result:{}}));
+  x.page.onShow();await tick();assert.equal(x.page.data.isAdmin,false);
+  assert.match(x.page.data.adminAccessError,/重新检查/);
+  fail=false;x.page.loadProfile();await tick();
+  assert.equal(x.page.data.isAdmin,true);assert.equal(x.page.data.adminAccessError,'');
  });
  await test('unregistered visitors do not fetch protected modules',async()=>{const x=pageAt('profile',()=>Promise.resolve({result:{registered:false,member:{}}}));x.page.onShow();await tick();assert.equal(x.calls.length,1);assert.equal(x.page.data.registered,false);});
  await test('member errors do not masquerade as real zero scores',async()=>{const x=pageAt('profile',()=>Promise.reject(Error('offline')));x.page.onShow();await tick();assert(x.page.data.error);assert.equal(x.page.data.skillDisplay,'—');assert.equal(x.page.data.isAdmin,false);});
@@ -97,7 +126,9 @@ let passed=0;async function test(n,f){if(process.argv.includes('--ranking-only')
   const profile=fs.readFileSync(path.join(root,'miniprogram/pages/profile/index.wxml'),'utf8');
   assert(home.includes('深圳福田'));
   assert(home.indexOf('class="recap-cover"')<home.indexOf('class="recap-content"'));
-  assert.match(profile,/<block wx:if="{{isSuperAdmin}}">\s*<view[^>]+bindtap="toggleAdmin">/);
+  assert.match(profile,/<block wx:if="{{isAdmin}}">\s*<view[^>]+bindtap="toggleAdmin">/);
+  assert.match(profile,/<block wx:if="{{isSuperAdmin}}">\s*<navigator url="\/pages\/admin-members\/index\?mode=directory"[\s\S]*?场地管理[\s\S]*?<\/block>/);
+  assert.match(profile,/<block wx:if="{{isSuperAdmin}}">\s*<navigator url="\/pages\/member-recaps\/index\?preview=1"[\s\S]*?指派管理员[\s\S]*?<\/block>/);
   assert(profile.indexOf('class="admin-panel"')<profile.indexOf('/pages/member-recaps/index?preview=1'));
   assert(profile.indexOf('/pages/member-recaps/index?preview=1')<profile.indexOf('已报名 · 待签到'));
   assert(profile.includes('url="/pages/admin-members/index?mode=directory"'));

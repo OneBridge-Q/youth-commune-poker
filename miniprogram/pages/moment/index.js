@@ -9,21 +9,38 @@ const designs={
  three_of_a_kind:[['Q','♠'],['Q','♥'],['Q','♦'],['8','♣'],['3','♠']]
 };
 Page({
- data:{loading:true,ready:false,error:'',isSng:false,rendered:false,posterWidth:320,posterHeight:480},
+ data:{loading:true,ready:false,error:'',isSng:false,rendered:false,posterWidth:320,posterHeight:480,adminPosterConsent:null,consentBusy:false},
  async onLoad(options){
   if(!options.id||!['hand','champion'].includes(options.type)){this.setData({loading:false,error:'缺少有效荣誉编号'});return;}
   try{
    const res=await wx.cloud.callFunction({name:'momentDetail',data:{id:options.id,type:options.type}});
    const item=res.result;if(!item||!item.id)throw Error('NOT_FOUND');
+   this._awardId=item.id;
    const isSng=item.type==='champion'&&item.competitionType==='sng';
    const details=isSng?await sngPoster.loadMemberDetails():null;
    const posterWidth=Math.min(320,wx.getSystemInfoSync().windowWidth-56);
    const posterHeight=Math.round(posterWidth*(isSng?4/3:3/2));
-   this.setData({loading:false,ready:true,isSng,posterWidth,posterHeight},()=>{
+   this.setData({loading:false,ready:true,isSng,posterWidth,posterHeight,adminPosterConsent:item.adminPosterConsent||null},()=>{
     if(isSng)this.drawSng(item,details);
     else this.draw(item);
    });
   }catch(e){this.setData({loading:false,error:'无法获取已认证荣誉，可能尚未审核或已撤销'});}
+ },
+ async changeAdminPosterConsent(e){
+  const grant=e.currentTarget.dataset.grant==='yes';
+  if(this.data.consentBusy||!this.data.adminPosterConsent?.eligible||
+     (grant&&!this.data.adminPosterConsent.canGrant))return;
+  this.setData({consentBusy:true});
+  try{
+   const {confirm}=await wx.showModal({title:grant?'授权管理员制作本次荣誉海报':'撤销本次海报授权',
+    content:grant?'允许红圈管理员使用你当前选择的头像、昵称及本次获奖时的积分，为本次荣誉生成、预览并保存独立海报到相册。不会自动发布。头像或昵称变更需重新授权。你可以随时撤销；已保存的图片无法远程删除。':'撤销后管理员不能再生成、预览或保存本次海报。已经保存到设备的图片不会被自动删除。'});
+   if(!confirm)return;
+   const {result}=await wx.cloud.callFunction({name:'momentDetail',data:{type:'champion',id:this._awardId,action:'setAdminPosterConsent',grant}});
+   if(!result?.adminPosterConsent||result.adminPosterConsent.granted!==grant)throw Error('CONSENT_FAILED');
+   this.setData({adminPosterConsent:result.adminPosterConsent});
+   wx.showToast({title:grant?'已授权':'已撤销',icon:'success'});
+  }catch(e){wx.showToast({title:'授权操作失败，请重试',icon:'none'});}
+  finally{this.setData({consentBusy:false});}
  },
  drawSng(item,details){
   wx.createSelectorQuery().select('#sngMomentPoster').node(async result=>{

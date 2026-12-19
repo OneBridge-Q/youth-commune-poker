@@ -1,0 +1,5 @@
+.batch-canvas{position:fixed;left:-2000px;top:0;width:320px;height:427px;pointer-events:none;}
+.poster-title{font-size:32rpx;}
+.poster-preview{display:block;width:100%;max-width:560rpx;margin:20rpx auto;border-radius:8rpx;}
+.poster-actions{display:flex;gap:16rpx;margin-top:20rpx;}
+.poster-actions button{flex:1;}
