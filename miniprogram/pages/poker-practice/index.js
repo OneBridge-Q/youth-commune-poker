@@ -9,6 +9,7 @@ const layouts = {
 const deckPosition = [50, 32];
 const UNIT_KEY = 'pokerPractice:unit';
 const STATS_KEY = 'pokerPractice:stats:v1';
+const SESSION_KEY = 'pokerPractice:session:v1';
 const POINTS_PER_BB = 20;
 
 function readLocal(key) {
@@ -66,10 +67,37 @@ function flight(id, from, to, delay = 0) {
 Page({
  data: { labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb' },
  onLoad() {
-  const stored = readLocal(STATS_KEY);
-  this.stats = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  const stored = readLocal(SESSION_KEY);
+  const legacyStats = readLocal(STATS_KEY);
+  this.stats = stored?.stats || legacyStats || {};
+  this.tables = stored?.tables || {};
+  const found = TABLE_SIZES.indexOf(stored?.size);
   this.setData({ unit: readLocal(UNIT_KEY) === 'points' ? 'points' : 'bb' });
-  this.nextHand();
+  this.openTable(found < 0 ? 0 : found);
+ },
+ saveTable() {
+  const size = TABLE_SIZES[this.data.tableIndex];
+  const { handNumber, wins, losses, ties } = this.data;
+  this.tables[size] = { table: this.table, handNumber, wins, losses, ties };
+  saveLocal(SESSION_KEY, { size, tables: this.tables, stats: this.stats });
+ },
+ openTable(tableIndex) {
+  const size = TABLE_SIZES[tableIndex];
+  const saved = this.tables[size];
+  const totalHands = TABLE_SIZES.reduce((total, seats) => total + (this.stats[seats]?.hands || 0), 0);
+  this.table = saved?.table || null;
+  this.scoredTable = this.table?.result ? this.table : null;
+  this.holeDelays = Array(size).fill(0);
+  this.boardDelays = [];
+  this.setData({
+   tableIndex, handNumber: saved?.handNumber || 0, wins: saved?.wins || 0,
+   losses: saved?.losses || 0, ties: saved?.ties || 0,
+   stats: statsView(this.stats[size]), totalHands, flights: []
+  });
+  if (this.table) {
+   this.saveTable();
+   this.render();
+  } else this.nextHand();
  },
  onShow() {
   if (this.table && !this.timer) this.render();
@@ -91,51 +119,48 @@ Page({
   }, delay);
  },
 
- async changeTable(event) {
+ changeTable(event) {
   const tableIndex = Number(event.detail.value);
-  if (!TABLE_SIZES[tableIndex] || tableIndex === this.data.tableIndex || this.changingTable) return;
-  this.changingTable = true;
+  if (!TABLE_SIZES[tableIndex] || tableIndex === this.data.tableIndex) return;
   clearTimeout(this.timer);
   this.timer = null;
-  let switched = false;
-  try {
-   if (this.table && !this.table.result) {
-    const { confirm } = await wx.showModal({ title: '切换桌型', content: '当前手牌会结束，换桌后从第一手开始。', confirmText: '换桌' });
-    if (!confirm) return;
-   }
-   this.table = null;
-   this.setData({ tableIndex, handNumber: 0, wins: 0, losses: 0, ties: 0 });
-   switched = true;
-  } catch (error) {
-   wx.showToast({ title: '换桌失败', icon: 'none' });
-  } finally {
-   this.changingTable = false;
-   this.dealing = false;
-   this.sweeping = false;
-   this.setData({ flights: [] });
-   if (switched) this.nextHand();
-   else if (this.table) this.render();
-  }
+  this.dealing = false;
+  this.sweeping = false;
+  this.saveTable();
+  this.openTable(tableIndex);
+ },
+
+ restartTable() {
+  if (!this.data.matchFinished) return;
+  this.table = null;
+  this.setData({ handNumber: 0, wins: 0, losses: 0, ties: 0 });
+  this.nextHand();
  },
 
  nextHand() {
-  if (this.changingTable || (this.table && !this.table.result)) return;
+  if (this.table && (this.data.matchFinished || !this.table.result)) return;
   const handNumber = this.data.handNumber + 1;
   const size = TABLE_SIZES[this.data.tableIndex];
-  this.table = newHand(size, (handNumber - 1) % size, Math.random, size === 2 ? (handNumber - 1) % 5 : 0);
+  const previous = this.table;
+  const stacks = previous?.seats.map(seat => seat.stack);
+  let dealer = previous ? (previous.dealer + 1) % size : 0;
+  while (stacks && !stacks[dealer]) dealer = (dealer + 1) % size;
+  this.table = newHand(size, dealer, Math.random, size === 2 ? (handNumber - 1) % 5 : 0, stacks);
   const flights = [];
   this.holeDelays = new Array(size);
   for (let card = 0; card < 2; card++) {
    for (let offset = 1; offset <= size; offset++) {
     const id = (this.table.dealer + offset) % size;
-    const delay = 54 * (card * size + offset - 1);
+    if (this.table.seats[id].out) continue;
+    const delay = 54 * flights.length;
     const [x, y] = layouts[size][id];
     flights.push({ ...flight('hole-' + card + '-' + id, deckPosition, [x, y - (id === 0 ? 9 : 0)], delay), kind: 'card' });
     if (card === 1) this.holeDelays[id] = delay + 250;
    }
   }
   this.boardDelays = [];
-  this.setData({ handNumber, flights, stats: statsView(this.stats[size]) });
+  this.setData({ handNumber, flights });
+  this.saveTable();
   this.dealFor(flights.length * 54 + 280);
  },
 
@@ -150,7 +175,7 @@ Page({
  },
 
  act(event) {
-  if (this.changingTable || this.dealing || this.sweeping || !this.table || this.table.turn !== 0 || !choices(this.table)) return;
+  if (this.dealing || this.sweeping || !this.table || this.table.turn !== 0 || !choices(this.table)) return;
   this.move(event.currentTarget.dataset.action);
  },
 
@@ -165,6 +190,7 @@ Page({
    : [];
   this.setData({ flights });
   this.recordResult();
+  this.saveTable();
   this.render();
  },
 
@@ -172,15 +198,14 @@ Page({
   const result = this.table.result;
   if (!result || this.scoredTable === this.table) return;
   this.scoredTable = this.table;
-  const key = !result.winners.includes(0) ? 'losses' : result.winners.length > 1 ? 'ties' : 'wins';
+  const key = result.heroWon ? 'wins' : result.heroSplit ? 'ties' : 'losses';
   const size = this.table.seats.length;
   const totals = this.stats[size] || {};
   for (const [field, value] of Object.entries(this.table.heroStats)) {
    totals[field] = (totals[field] || 0) + value;
   }
   this.stats[size] = totals;
-  saveLocal(STATS_KEY, this.stats);
-  this.setData({ [key]: this.data[key] + 1, stats: statsView(totals) });
+  this.setData({ [key]: this.data[key] + 1, stats: statsView(totals), totalHands: this.data.totalHands + 1 });
  },
 
  closeStreet() {
@@ -203,6 +228,7 @@ Page({
   const previous = table.board.length;
   advanceStreet(table);
   this.recordResult();
+  this.saveTable();
   const flights = table.board.slice(previous).map((card, index) => {
    const position = index + previous;
    const delay = index * 135;
@@ -239,25 +265,28 @@ Page({
     id: seat.id, key: this.data.handNumber + '-' + seat.id, name: seat.profile?.name || seat.name, stack: format(seat.stack), bet: this.sweeping || !seat.bet ? '' : format(seat.bet),
     style: 'left:' + x + '%;top:' + y + '%', betStyle: 'left:' + betX + '%;top:' + betY + '%',
     dealStyle: 'animation-delay:' + this.holeDelays[seat.id] + 'ms',
-    dealer: seat.id === table.dealer, active: !this.dealing && seat.id === table.turn, folded: seat.folded,
-    lastAction: actionLabel(seat.lastAction, seat.lastAmount), label: result?.labels[seat.id] || '',
+    out: seat.out, dealer: seat.id === table.dealer, active: !this.dealing && seat.id === table.turn, folded: seat.folded,
+    lastAction: seat.out ? '筹码耗尽' : actionLabel(seat.lastAction, seat.lastAmount), label: result?.labels[seat.id] || '',
     effective: seat.id && !hero.folded && !seat.folded && !result ? format(Math.min(hero.stack, seat.stack)) : null,
     revealed: result?.showdown && seat.id && !seat.folded ? seat.cards.map(card => cardView(card)) : []
    };
   });
-  const status = result
-   ? (result.winners.length > 1 ? result.winners.map(id => table.seats[id].name).join('、') + ' 平分底池' : table.seats[result.winners[0]].name + '赢得这一手')
+  const matchFinished = !!result && (!hero.stack || table.seats.filter(seat => seat.stack > 0).length < 2);
+  const status = matchFinished
+   ? (hero.stack ? '你赢下整桌' : '你的筹码已用完')
+   : result
+    ? (result.winners.length > 1 ? result.winners.map(id => table.seats[id].name).join('、') + ' 获得筹码' : table.seats[result.winners[0]].name + '赢得这一手')
    : this.dealing ? '正在发牌' : table.streetComplete ? (table.street === 3 ? '即将摊牌' : '收拢下注') : active.id === 0 ? '轮到你' : active.name + ' 正在行动';
   this.setData({
    player: hero.cards.map(card => ({ ...cardView(card, this.holeDelays[0]), id: this.data.handNumber + '-' + card })), seats,
    board: table.board.map((card, index) => cardView(card, this.boardDelays[index])),
    emptyBoard: Array.from({ length: 5 - table.board.length }, (_, i) => i),
-   stage: streets[table.street], pot: format(table.pot), startingStack: format(START_STACK), blinds: format(1) + ' / ' + format(BIG_BLIND), finished: !!result, playerTurn: !this.dealing && !!options && table.turn === 0, status,
+   stage: streets[table.street], pot: format(table.pot), startingStack: format(START_STACK), matchFinished, blinds: format(1) + ' / ' + format(BIG_BLIND), finished: !!result, playerTurn: !this.dealing && !!options && table.turn === 0, status,
    log: table.log.slice(-12).map((entry, index) => ({ id: Math.max(0, table.log.length - 12) + index, text: actionLabel(entry.text, entry.amount) })),
    toCall: options?.toCall ? format(options.toCall) : '', canRaise: !!options?.canRaise,
    raiseTo: options ? format(table.price + options.raiseBy) : ''
   });
-  if (keepTimer || this.changingTable || this.dealing || this.sweeping || result) return;
+  if (keepTimer || this.dealing || this.sweeping || result) return;
   if (table.streetComplete) {
    this.wait(() => this.closeStreet(), 610);
   } else if (table.turn > 0) {
