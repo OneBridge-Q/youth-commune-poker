@@ -1,7 +1,7 @@
 'use strict';
 const {findMember,APP_ID}=require('./memberLookup');
 const cloud=require('wx-server-sdk');
-const {createRegistration,signupId}=require('./registration');
+const {createRegistration,signupId,normalizeContactPhone}=require('./registration');
 const {readParticipation}=require('./participation');
 const {createSignupNotifications}=require('./notifications');
 const {feedbackStatus,submitFeedback,readRecaps,eligiblePeriods}=require('./feedback');
@@ -10,7 +10,7 @@ const db=cloud.database({throwOnNotFound:false});
 const signupNotifications=createSignupNotifications(cloud,db,findMember);
 const register=createRegistration(db,Date.now,signupNotifications.send);
 const valid=s=>typeof s==='string'&&s.length>0&&s.length<=128;
-const view=x=>({id:x._id,title:x.title,productId:x.productId||'',category:x.category==='社交交流'?'主题社交':x.category,description:x.description||'',location:x.location,startDate:x.startDate,startTime:x.startTime,posterFileID:x.posterFileID||'',status:x.status,isTest:x.isTest===true,feeFen:x.feeFen||0,feeLabel:x.feeFen>0?'¥'+(x.feeFen/100).toFixed(2):'免费',capacity:x.capacity||0,remaining:x.capacity>0?Math.max(0,x.capacity-(x.signupCount||0)):null});
+const view=x=>({id:x._id,title:x.title,productId:x.productId||'',category:x.category==='社交交流'?'主题社交':x.category,description:x.description||'',location:x.location,startDate:x.startDate,startTime:x.startTime,posterFileID:x.posterFileID||'',status:x.status,isTest:x.isTest===true,feeFen:x.feeFen||0,feeLabel:x.feeFen>0?'¥'+(x.feeFen/100).toFixed(2):'免费',capacity:x.capacity||0,requireContactPhone:x.requireContactPhone===true,remaining:x.capacity>0?Math.max(0,x.capacity-(x.signupCount||0)):null});
 async function attachPosters(activities){
  const rows=activities.map(view);
  const ids=Array.from(new Set(rows.map(x=>x.posterFileID).filter(x=>typeof x==='string'&&/^cloud:\/\/[a-zA-Z0-9._-]+\/activity-posters\//.test(x))));
@@ -68,10 +68,24 @@ exports.main=async function(event){
   const member=await me(),r=await readParticipation(db,member._id);
   return {applications:r.applications,participated:r.participated,formalAttended:r.formalParticipated.length,recapLabels:eligiblePeriods(r.formalParticipated).map(period=>period.label)};
  }
+ if(event.action==='resolveContactPhone'){
+  await me();
+  const activity=await eventById(event.id);
+  if(activity.requireContactPhone!==true||new Date(activity.startsAt).getTime()<=Date.now()||activity.feeFen>0)throw Error('ACTIVITY_NOT_AVAILABLE');
+  const code=event.code;
+  if(!valid(code))throw Error('INVALID_PHONE_CODE');
+  let response;
+  try{response=await cloud.openapi.phonenumber.getPhoneNumber({code});}
+  catch(error){throw Error('PHONE_AUTH_FAILED');}
+  const info=response?.phoneInfo||response?.phone_info;
+  const phone=normalizeContactPhone(info?.phoneNumber||info?.phone_number||info?.purePhoneNumber||info?.pure_phone_number);
+  if(!phone)throw Error('PHONE_AUTH_FAILED');
+  return {phone};
+ }
  if(['signupNotificationSettings','subscribeSignupNotifications'].includes(event.action)){
   const member=await me();
   return signupNotifications.settings(event.action,member,cloud.getWXContext().OPENID,event.templateId);
  }
- if(event.action==='apply'||event.action==='cancel')return register(event.action,event.id,await me());
+ if(event.action==='apply'||event.action==='cancel')return register(event.action,event.id,await me(),event.contactPhone);
  throw Error('UNSUPPORTED_ACTION');
 };

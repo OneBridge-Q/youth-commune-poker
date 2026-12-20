@@ -11,9 +11,13 @@ function createSignupNotifications(cloud, db, findMember, env = process.env) {
  const titleField = (env.ACTIVITY_SIGNUP_TITLE_FIELD || '').trim();
  const timeField = (env.ACTIVITY_SIGNUP_TIME_FIELD || '').trim();
  const memberField = (env.ACTIVITY_SIGNUP_MEMBER_FIELD || '').trim();
- const fields = [titleField, timeField, ...(memberField ? [memberField] : [])];
+ const locationField = (env.ACTIVITY_SIGNUP_LOCATION_FIELD || '').trim();
+ const phoneField = (env.ACTIVITY_SIGNUP_PHONE_FIELD || '').trim();
+ const fields = [titleField, timeField, memberField, locationField, phoneField].filter(Boolean);
  const configured = /^[\w-]+$/.test(templateId) && /^thing\d+$/.test(titleField) &&
-  /^(time|date)\d+$/.test(timeField) && (!memberField || /^thing\d+$/.test(memberField)) &&
+  /^(time|date)\d+$/.test(timeField) && (!memberField || /^(thing|name)\d+$/.test(memberField)) &&
+  (!locationField || /^thing\d+$/.test(locationField)) &&
+  (!phoneField || /^phone_number\d+$/.test(phoneField)) &&
   new Set(fields).size === fields.length;
  const label = (value, fallback) => Array.from(value || fallback).slice(0, 20).join('');
 
@@ -29,7 +33,7 @@ function createSignupNotifications(cloud, db, findMember, env = process.env) {
  }
 
  async function send(signup) {
-  if (!configured || !signup.storeId) return;
+  if (!configured || !signup.storeId || (phoneField && !signup.contactPhone)) return;
   const pageSize = 50;
   for (let offset = 0;; offset += pageSize) {
    const { data: rows } = await db.collection('activity_signups').where({ kind: 'signup_subscription', templateId })
@@ -42,7 +46,14 @@ function createSignupNotifications(cloud, db, findMember, env = process.env) {
      [titleField]: { value: label(signup.title, '红圈活动') },
      [timeField]: { value: signup.startDate + ' ' + signup.startTime }
     };
-    if (memberField) data[memberField] = { value: label(signup.nickname, 'Club成员') };
+    if (memberField) {
+     const value = memberField.startsWith('name')
+      ? (String(signup.nickname || '').match(/[A-Za-z\u3400-\u9fff·]/g) || []).slice(0, 10).join('') || '报名成员'
+      : label(signup.nickname, 'Club成员');
+     data[memberField] = { value };
+    }
+    if (locationField) data[locationField] = { value: label(signup.location, '详见活动页面') };
+    if (phoneField) data[phoneField] = { value: signup.contactPhone };
     await cloud.openapi.subscribeMessage.send({
      touser: row.openid, templateId, data,
      page: 'pages/admin-attendance/index?id=' + encodeURIComponent(signup.activityId)

@@ -36,6 +36,7 @@
  <view wx:if="{{activity&&!canCheckIn}}" class="muted">当前不能新增签到；开场前2小时开放，未发布或已取消的活动不开放。误签仍可撤销。</view>
  <view wx:for="{{rows}}" wx:key="id" class="person">
   <view class="person-main"><view class="person-name">{{item.nickname}}</view><view class="muted">{{item.attendanceStatus==='checked_in'?'已签到 · '+item.checkedInAt:(item.walkInPending?'现场签到申请 · 待确认':'未签到')}}<text wx:if="{{item.attendanceOnly}}"> · 无报名补签</text></view><view wx:if="{{item.isTest}}" class="test-label">测试记录</view></view>
+  <view wx:if="{{item.contactPhone}}" class="muted">联系电话 {{item.contactPhone}}</view>
   <view class="person-actions"><button wx:if="{{item.attendanceStatus!=='checked_in'}}" size="mini" type="primary" disabled="{{busy||loading||!canCheckIn}}" data-id="{{item.id}}" bindtap="checkIn">确认签到</button><button wx:else size="mini" disabled="{{busy||loading}}" data-id="{{item.id}}" bindtap="openRevoke">撤销误签</button><button size="mini" disabled="{{busy||loading}}" data-id="{{item.id}}" bindtap="history">操作记录</button></view>
  </view>
  <view wx:if="{{!loading&&!rows.length}}" class="muted">没有符合条件的签到记录。</view>

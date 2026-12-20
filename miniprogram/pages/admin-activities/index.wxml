@@ -18,6 +18,7 @@
  <view class="label">活动介绍</view><textarea disabled="{{busy}}" value="{{description}}" bindinput="onDescription" maxlength="500" placeholder="活动内容、适合人群、注意事项"/>
  <view class="label">报名费用</view><view class="row"><text>{{feeEnabled?'付费报名':'免费报名'}}</text><switch checked="{{feeEnabled}}" disabled="{{busy}}" bindchange="onFeeEnabled"/></view>
  <block wx:if="{{feeEnabled}}"><input type="digit" value="{{feeInput}}" bindinput="onFee" disabled="{{busy}}" placeholder="报名费用（元）"/><view class="muted">微信支付尚未开通，付费活动暂不能报名。</view></block>
+ <view class="row"><text>报名需填联系电话</text><switch checked="{{requireContactPhone}}" disabled="{{busy}}" bindchange="onRequireContactPhone"/></view>
  <view class="label">报名人数上限（选填）</view><input type="number" value="{{capacityInput}}" bindinput="onCapacity" disabled="{{busy}}" placeholder="留空或填0表示不限人数"/>
  <view class="label">活动海报（选填）</view><view class="muted">从相册选择海报，建议竖版图片，文件不超过5MB。</view>
  <image wx:if="{{posterLocalPath||posterFileID}}" src="{{posterLocalPath||posterFileID}}" mode="widthFix" style="display:block;width:100%;border-radius:14rpx;margin:18rpx 0;"/>

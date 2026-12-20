@@ -19,7 +19,15 @@
   <button wx:elif="{{myStatus==='not_registered'}}" type="primary" bindtap="register">先注册成为成员</button>
   <block wx:elif="{{activity.feeFen>0}}"><button disabled="true">支付尚未开通</button><view class="muted">暂无法完成付费报名，请关注后续开放通知。</view></block>
   <button wx:elif="{{activity.capacity>0 && activity.remaining===0}}" disabled="true">报名已满</button>
-  <button wx:else type="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="apply">立即报名</button>
+  <block wx:else>
+   <view wx:if="{{activity.requireContactPhone}}">
+    <view class="section-title">联系电话（必填）</view>
+    <input type="text" value="{{contactPhone}}" bindinput="onContactPhone" maxlength="32" disabled="{{busy||phoneBusy}}" placeholder="请输入可联系到你的手机号"/>
+    <button size="mini" open-type="getPhoneNumber" bindgetphonenumber="useWechatPhone" disabled="{{busy||phoneBusy}}" loading="{{phoneBusy}}">微信手机号快捷填写</button>
+    <view class="muted">号码用于本次活动联络，有权限的管理员可在报名名单或微信提醒中查看。</view>
+   </view>
+   <button type="primary" disabled="{{busy||phoneBusy}}" loading="{{busy}}" bindtap="apply">立即报名</button>
+  </block>
   <view class="muted" style="margin-top:18rpx;">活动报名不涉及扑克牌局输赢或现金奖励。</view>
  </view>
  <view wx:if="{{!activity.isTest && activity.status==='published'}}" class="card share-card"><view class="section-title">{{myStatus==='applied'?'邀请朋友一起参加':'分享这场活动'}}</view><view class="muted">和朋友分享活动信息，一起发现新的兴趣。</view><view class="share-actions"><button open-type="share" class="share-primary">分享给好友</button><button bindtap="shareTimelineHint" class="share-secondary">分享到朋友圈</button></view></view>
