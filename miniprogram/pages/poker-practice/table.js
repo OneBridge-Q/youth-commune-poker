@@ -2,7 +2,8 @@ const ranks = '23456789TJQKA';
 const suits = 'shdc';
 const categories = ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'];
 const streets = ['翻前', '翻牌', '转牌', '河牌'];
-const START_STACK = 100;
+const BIG_BLIND = 2;
+const START_STACK = 100 * BIG_BLIND;
 const TABLE_SIZES = [2, 6, 9];
 const profiles = [
  { name: '谨慎型', open: .68, call: .12, value: .76, bluff: .02, aggression: .34 },
@@ -68,11 +69,13 @@ function newHand(seatCount, dealer, random = Math.random, profileOffset = 0) {
   const bet = id === bigBlind ? 2 : id === smallBlind ? 1 : 0;
   const profile = id ? profiles[(id - 1 + profileOffset) % profiles.length] : null;
   return { id, name: profile ? 'AI ' + id : '你', profile, cards: deck.splice(0, 2), stack: START_STACK - bet, bet,
-   folded: false, pending: true, lastAction: bet ? (bet === 1 ? '小盲 1' : '大盲 2') : '' };
+   folded: false, pending: true, lastAction: bet ? (bet === 1 ? '小盲' : '大盲') : '', lastAmount: bet };
  });
  return {
   dealer, deck, seats, board: [], street: 0, turn: (bigBlind + 1) % seatCount,
-  raises: 0, price: 2, pot: 3, streetComplete: false, result: null, log: []
+  raises: 0, price: BIG_BLIND, pot: 3, streetComplete: false, result: null, log: [],
+  preflopEntered: false, heroPreflopActed: false,
+  heroStats: { hands: 1, openOpportunities: 0, opens: 0, vpip: 0, pfr: 0, flops: 0, showdowns: 0, showdownWins: 0, showdownSplits: 0 }
  };
 }
 
@@ -101,6 +104,14 @@ function finish(table, winners, showdown, labels = {}) {
    extra--;
   }
  }
+ const stats = table.heroStats;
+ if (showdown && !table.seats[0].folded) {
+  stats.showdowns = 1;
+  if (winners.includes(0)) {
+   if (winners.length === 1) stats.showdownWins = 1;
+   else stats.showdownSplits = 1;
+  }
+ }
  table.result = { winners, showdown, labels };
  table.turn = -1;
 }
@@ -110,17 +121,33 @@ function play(table, action) {
  if (!options) return;
  const { toCall, raiseBy, canRaise } = options;
  const seat = table.seats[table.turn];
- if (action === 'fold' && toCall > 0) {
+ const folding = action === 'fold' && toCall > 0;
+ const raising = action === 'raise' && canRaise;
+ if (!folding && !raising && action !== 'call') return;
+ const paid = folding ? 0 : toCall + (raising ? raiseBy : 0);
+ if (table.street === 0) {
+  if (seat.id === 0) {
+   const stats = table.heroStats;
+   if (!table.heroPreflopActed && !table.preflopEntered) {
+    stats.openOpportunities = 1;
+    stats.opens = Number(raising);
+   }
+   table.heroPreflopActed = true;
+   if (paid > 0) stats.vpip = 1;
+   if (raising) stats.pfr = 1;
+  }
+  if (paid > 0) table.preflopEntered = true;
+ }
+ if (folding) {
   seat.folded = true;
   seat.lastAction = '弃牌';
+  seat.lastAmount = 0;
  } else {
-  const raising = action === 'raise' && canRaise;
-  if (!raising && action !== 'call') return;
-  const paid = toCall + (raising ? raiseBy : 0);
   seat.bet += paid;
   seat.stack -= paid;
   table.pot += paid;
-  seat.lastAction = raising ? (table.price ? '加注到 ' : '下注 ') + seat.bet : toCall ? '跟注 ' + toCall : '过牌';
+  seat.lastAction = raising ? (table.price ? '加注到' : '下注') : toCall ? '跟注' : '过牌';
+  seat.lastAmount = raising ? seat.bet : toCall;
   if (raising) {
    table.price = seat.bet;
    table.raises++;
@@ -128,7 +155,7 @@ function play(table, action) {
   }
  }
  seat.pending = false;
- table.log.push(seat.name + ' ' + seat.lastAction);
+ table.log.push({ text: seat.name + ' ' + seat.lastAction, amount: seat.lastAmount });
  const live = table.seats.filter(item => !item.folded);
  if (live.length === 1) {
   finish(table, [live[0].id], false);
@@ -160,8 +187,9 @@ function advanceStreet(table) {
   return;
  }
  table.street++;
+ if (table.street === 1 && !table.seats[0].folded) table.heroStats.flops = 1;
  table.board.push(...table.deck.splice(0, table.street === 1 ? 3 : 1));
- table.log.push(streets[table.street]);
+ table.log.push({ text: streets[table.street] });
  table.price = 0;
  table.raises = 0;
  table.streetComplete = false;
@@ -169,6 +197,7 @@ function advanceStreet(table) {
   seat.bet = 0;
   seat.pending = !seat.folded;
   if (!seat.folded) seat.lastAction = '';
+  seat.lastAmount = 0;
  }
  table.turn = nextPending(table.seats, table.dealer);
 }
@@ -242,4 +271,4 @@ function aiAction(table, random = Math.random) {
  return 'call';
 }
 
-module.exports = { newHand, choices, play, advanceStreet, aiAction, bestHand, streets, TABLE_SIZES };
+module.exports = { newHand, choices, play, advanceStreet, aiAction, bestHand, streets, TABLE_SIZES, BIG_BLIND, START_STACK };
