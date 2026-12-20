@@ -100,3 +100,6 @@ button.raise { background:#813e4c; color:#fff3e2; }
 .review-row .stats-note { margin:3rpx 0 0; }
 .review-row .history-toggle { flex:none; }
 .review-canvas { position:fixed; left:-10000px; top:0; width:1px; height:1px; pointer-events:none; }
+
+.table-brand { position:absolute; left:50%; top:65%; width:72rpx; height:72rpx; transform:translate(-50%,-50%); border-radius:50%; overflow:hidden; opacity:.48; pointer-events:none; }
+.table-brand-image { position:absolute; left:50%; top:50%; width:102rpx; height:102rpx; transform:translate(-50%,-50%); }

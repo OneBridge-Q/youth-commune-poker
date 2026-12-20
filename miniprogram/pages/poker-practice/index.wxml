@@ -33,6 +33,7 @@
  </view>
  <view class="table-shell">
   <view class="table-felt"></view>
+  <view class="table-brand"><image class="table-brand-image" src="/assets/brand/red-circle.png" mode="aspectFit" aria-hidden="true"/></view>
   <view class="deck" wx:if="{{!finished}}"></view>
   <view class="pot"><view class="chip-icon"></view><text>底池 {{pot}}</text></view>
   <view class="board">
