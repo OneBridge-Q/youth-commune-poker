@@ -50,7 +50,8 @@
 
  <view class="control">
   <view class="status" aria-live="polite">{{status}}</view>
-  <button wx:if="{{finished}}" class="primary next" bindtap="nextHand">下一手</button>
+  <button wx:if="{{matchFinished}}" class="primary next" bindtap="restartTable">开新牌桌</button>
+  <button wx:elif="{{finished}}" class="primary next" bindtap="nextHand">下一手</button>
   <view wx:elif="{{playerTurn}}" class="actions">
    <button wx:if="{{toCall}}" class="fold" data-action="fold" bindtap="act">弃牌</button>
    <button class="primary" data-action="call" bindtap="act">{{toCall?'跟注 '+toCall:'过牌'}}</button>
@@ -58,12 +59,13 @@
   </view>
  </view>
  <view class="footer">
-  <text>限注 · {{blinds}} · 每手 {{startingStack}}</text>
+  <text>限注 · {{blinds}} · 新桌 {{startingStack}}</text>
   <button wx:if="{{log.length}}" class="history-toggle" bindtap="toggleHistory">{{historyOpen?'收起记录':'行动记录'}}</button>
  </view>
  <view wx:if="{{historyOpen&&log.length}}" class="history"><view wx:for="{{log}}" wx:key="id">{{item.text}}</view></view>
  <view class="stats-panel" wx:if="{{stats}}">
   <view class="stats-heading"><text>我的练习数据</text><text class="stats-sample">{{labels[tableIndex]}} · {{stats.hands}} 手</text></view>
+  <view class="stats-total">累计练习 <text>{{totalHands}}</text> 手</view>
   <view class="stats-grid">
    <view wx:for="{{stats.rows}}" wx:key="label" class="metric">
     <view class="metric-label">{{item.label}}</view>
@@ -71,6 +73,6 @@
     <view class="metric-base">{{item.detail}}</view>
    </view>
   </view>
-  <view class="stats-note">开池只计前面无人自愿入池时的首次加注。摊牌胜率只计独赢，平分 {{stats.showdownSplits}} 次。</view>
+  <view class="stats-note">开池只计前面无人自愿入池时的首次加注。摊牌胜率计入独赢任一底池，仅平分 {{stats.showdownSplits}} 次。</view>
  </view>
 </view>
