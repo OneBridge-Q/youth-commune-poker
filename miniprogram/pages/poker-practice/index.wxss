@@ -93,3 +93,10 @@ button.raise { background:#813e4c; color:#fff3e2; }
 .gate-note,.gate-state { color:#e8d0c3; font-size:25rpx; line-height:1.5; }
 .gate-note { margin-top:8rpx; }
 .gate-state { margin:24rpx 0 14rpx; }
+
+.review-current { display:block; margin:8rpx auto 0; line-height:46rpx; font-size:23rpx; }
+.reviews { margin-top:16rpx; padding:14rpx 16rpx; border:1rpx solid #433435; border-radius:18rpx; background:#211d1e; }
+.review-row { display:flex; align-items:center; justify-content:space-between; gap:12rpx; padding:12rpx 0; border-top:1rpx solid #433435; font-size:23rpx; }
+.review-row .stats-note { margin:3rpx 0 0; }
+.review-row .history-toggle { flex:none; }
+.review-canvas { position:fixed; left:-10000px; top:0; width:1px; height:1px; pointer-events:none; }
