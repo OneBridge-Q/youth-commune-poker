@@ -2,7 +2,9 @@ const ranks = '23456789TJQKA';
 const suits = 'shdc';
 const categories = ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'];
 const streets = ['翻前', '翻牌', '转牌', '河牌'];
-const names = ['你', 'AI'];
+const START_STACK = 100;
+const TABLE_SIZES = [2, 6, 9];
+const seatName = seat => seat === 0 ? '你' : 'AI ' + seat;
 
 function compare(a, b) {
  for (let i = 0; i < a.length; i++) {
@@ -46,85 +48,143 @@ function bestHand(cards) {
  return best;
 }
 
-function newHand(dealer, random = Math.random) {
+function newHand(seatCount, dealer, random = Math.random) {
+ if (!TABLE_SIZES.includes(seatCount) || !Number.isInteger(dealer) || dealer < 0 || dealer >= seatCount) throw Error('Invalid table');
  const deck = [...ranks].flatMap(rank => [...suits].map(suit => rank + suit));
  for (let i = deck.length - 1; i > 0; i--) {
   const j = Math.floor(random() * (i + 1));
   [deck[i], deck[j]] = [deck[j], deck[i]];
  }
- const cards = [deck.splice(0, 2), deck.splice(0, 2)];
+ const smallBlind = seatCount === 2 ? dealer : (dealer + 1) % seatCount;
+ const bigBlind = (smallBlind + 1) % seatCount;
+ const seats = Array.from({ length: seatCount }, (_, id) => {
+  const bet = id === bigBlind ? 2 : id === smallBlind ? 1 : 0;
+  return { id, name: seatName(id), cards: deck.splice(0, 2), stack: START_STACK - bet, bet,
+   folded: false, pending: true, lastAction: bet ? (bet === 1 ? '小盲 1' : '大盲 2') : '' };
+ });
  return {
-  dealer, deck, cards, board: [], street: 0, turn: dealer, remaining: 2, raises: 0,
-  bets: dealer === 0 ? [1, 2] : [2, 1], pot: 3, result: null, log: []
+  dealer, deck, seats, board: [], street: 0, turn: (bigBlind + 1) % seatCount,
+  raises: 0, price: 2, pot: 3, streetComplete: false, result: null, log: []
  };
 }
 
 function choices(table) {
- if (table.result) return null;
- const toCall = table.bets[1 - table.turn] - table.bets[table.turn];
+ if (table.result || table.streetComplete) return null;
+ const seat = table.seats[table.turn];
+ const toCall = table.price - seat.bet;
  return { toCall, raiseBy: table.street < 2 ? 2 : 4, canRaise: table.raises < 3 };
+}
+
+function nextPending(seats, from) {
+ for (let offset = 1; offset <= seats.length; offset++) {
+  const index = (from + offset) % seats.length;
+  if (!seats[index].folded && seats[index].pending) return index;
+ }
+ return -1;
+}
+
+function finish(table, winners, showdown, labels = {}) {
+ const share = Math.floor(table.pot / winners.length);
+ let extra = table.pot % winners.length;
+ for (let offset = 1; offset <= table.seats.length; offset++) {
+  const seat = table.seats[(table.dealer + offset) % table.seats.length];
+  if (winners.includes(seat.id)) {
+   seat.stack += share + (extra > 0 ? 1 : 0);
+   extra--;
+  }
+ }
+ table.result = { winners, showdown, labels };
+ table.turn = -1;
 }
 
 function play(table, action) {
  const options = choices(table);
  if (!options) return;
  const { toCall, raiseBy, canRaise } = options;
- const player = table.turn;
+ const seat = table.seats[table.turn];
  if (action === 'fold' && toCall > 0) {
-  table.log.push(names[player] + '弃牌');
-  table.result = { winner: 1 - player, showdown: false, labels: [] };
-  return;
- }
- if (action !== 'call' && !(action === 'raise' && canRaise)) return;
-
- const raising = action === 'raise';
- const paid = toCall + (raising ? raiseBy : 0);
- table.bets[player] += paid;
- table.pot += paid;
- table.log.push(names[player] + (raising ? (toCall ? '加注到 ' : '下注 ') + table.bets[player] : toCall ? '跟注 ' + toCall : '过牌'));
- if (raising) {
-  table.raises++;
-  table.remaining = 1;
+  seat.folded = true;
+  seat.lastAction = '弃牌';
  } else {
-  table.remaining--;
+  const raising = action === 'raise' && canRaise;
+  if (!raising && action !== 'call') return;
+  const paid = toCall + (raising ? raiseBy : 0);
+  seat.bet += paid;
+  seat.stack -= paid;
+  table.pot += paid;
+  seat.lastAction = raising ? (table.price ? '加注到 ' : '下注 ') + seat.bet : toCall ? '跟注 ' + toCall : '过牌';
+  if (raising) {
+   table.price = seat.bet;
+   table.raises++;
+   for (const other of table.seats) other.pending = !other.folded;
+  }
  }
- if (table.remaining > 0) {
-  table.turn = 1 - player;
+ seat.pending = false;
+ table.log.push(seat.name + ' ' + seat.lastAction);
+ const live = table.seats.filter(item => !item.folded);
+ if (live.length === 1) {
+  finish(table, [live[0].id], false);
   return;
  }
+ table.turn = nextPending(table.seats, seat.id);
+ table.streetComplete = table.turn < 0;
+}
 
+function advanceStreet(table) {
+ if (!table.streetComplete || table.result) return;
  if (table.street === 3) {
-  const scores = table.cards.map(cards => bestHand(table.board.concat(cards)));
-  const result = compare(scores[0], scores[1]);
-  table.result = { winner: result === 0 ? null : result > 0 ? 0 : 1, showdown: true, labels: scores.map(score => categories[score[0]]) };
+  const live = table.seats.filter(seat => !seat.folded);
+  const labels = {};
+  let best = [-1];
+  let winners = [];
+  for (const seat of live) {
+   const score = bestHand(table.board.concat(seat.cards));
+   labels[seat.id] = categories[score[0]];
+   const outcome = compare(score, best);
+   if (outcome > 0) {
+    best = score;
+    winners = [seat.id];
+   } else if (outcome === 0) {
+    winners.push(seat.id);
+   }
+  }
+  finish(table, winners, true, labels);
   return;
  }
  table.street++;
  table.board.push(...table.deck.splice(0, table.street === 1 ? 3 : 1));
  table.log.push(streets[table.street]);
- table.bets = [0, 0];
+ table.price = 0;
  table.raises = 0;
- table.remaining = 2;
- table.turn = 1 - table.dealer;
+ table.streetComplete = false;
+ for (const seat of table.seats) {
+  seat.bet = 0;
+  seat.pending = !seat.folded;
+  if (!seat.folded) seat.lastAction = '';
+ }
+ table.turn = nextPending(table.seats, table.dealer);
 }
 
 function aiAction(table, random = Math.random) {
  const { toCall, canRaise } = choices(table);
- const [first, second] = table.cards[1];
+ const cards = table.seats[table.turn].cards;
+ const [first, second] = cards;
  const high = Math.max(ranks.indexOf(first[0]), ranks.indexOf(second[0]));
  const low = Math.min(ranks.indexOf(first[0]), ranks.indexOf(second[0]));
+ const opponents = table.seats.filter(seat => !seat.folded).length - 1;
  let strength;
  if (table.street === 0) {
   strength = high === low ? .65 + high * .025 : (high + low) / 36 + (first[1] === second[1] ? .12 : 0);
  } else {
-  const [category] = bestHand(table.board.concat(table.cards[1]));
+  const [category] = bestHand(table.board.concat(cards));
   const [boardCategory] = table.board.length === 5 ? bestHand(table.board) : [-1];
   strength = category > boardCategory ? [.16, .46, .66, .76, .84, .90, .94, .98, 1][category] : .23;
  }
+ strength -= Math.min(.18, (opponents - 1) * .035);
  const roll = random();
- if (canRaise && roll < Math.max(.06, (strength - .45) * .9)) return 'raise';
- if (toCall && roll > Math.min(.98, .36 + strength + (toCall / (table.pot + toCall) < .2 ? .18 : 0))) return 'fold';
+ if (canRaise && roll < Math.max(.045, (strength - .45) * .9)) return 'raise';
+ if (toCall && roll > Math.min(.98, .34 + strength + (toCall / (table.pot + toCall) < .2 ? .12 : 0))) return 'fold';
  return 'call';
 }
 
-module.exports = { newHand, choices, play, aiAction, bestHand, streets };
+module.exports = { newHand, choices, play, advanceStreet, aiAction, bestHand, streets, TABLE_SIZES };
