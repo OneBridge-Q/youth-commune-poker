@@ -1,0 +1,25 @@
+page { background:#f6f3ed; color:#242923; }
+.practice-page { padding:28rpx 24rpx 44rpx; }
+.summary,.pot { display:flex; align-items:center; justify-content:space-between; }
+.summary { padding:0 4rpx 18rpx; font-size:26rpx; font-weight:700; }
+.table { padding:24rpx 14rpx; border:8rpx solid #d0b995; border-radius:42rpx; background:#164b40; color:#fff8e9; }
+.seat { text-align:center; font-size:25rpx; font-weight:700; margin:8rpx 0; }
+.dealer { margin-left:8rpx; font-size:20rpx; color:#f3d491; }
+.cards { display:flex; justify-content:center; gap:10rpx; }
+.playing-card { width:90rpx; height:112rpx; box-sizing:border-box; border-radius:12rpx; background:#fffaf0; color:#252925; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:31rpx; font-weight:800; line-height:1.04; }
+.playing-card.red { color:#ad3441; }
+.playing-card.back { background:#265f56; border:3rpx solid #92ad9d; }
+.playing-card.placeholder { background:#19473e; border:2rpx dashed #71958a; }
+.pot { max-width:480rpx; margin:22rpx auto 10rpx; color:#f3d491; font-size:25rpx; font-weight:700; }
+.player-cards { margin-top:20rpx; }
+.control { margin-top:20rpx; padding:18rpx; border-radius:22rpx; background:#fffdf8; }
+.status { text-align:center; font-size:31rpx; font-weight:800; }
+.actions { display:flex; gap:12rpx; margin-top:14rpx; }
+.actions button { flex:1; min-width:0; margin:0; padding:0 8rpx; }
+button { background:#eae6dd; color:#2a3933; font-size:26rpx; }
+button::after { border:0; }
+button.primary { background:#164b40; color:#fffaf0; }
+button[disabled] { opacity:.65; }
+.next { margin-top:14rpx; }
+.history { margin-top:18rpx; padding:16rpx 22rpx; border-radius:18rpx; background:#ebe7de; font-size:24rpx; line-height:1.55; }
+.notes { margin-top:10rpx; text-align:center; font-size:23rpx; color:#59655c; }
