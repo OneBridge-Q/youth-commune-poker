@@ -72,12 +72,12 @@ function newHand(seatCount, dealer, random = Math.random, profileOffset = 0, sta
   const bet = Math.min(stack, id === bigBlind ? BIG_BLIND : id === smallBlind ? 1 : 0);
   const profile = id ? profiles[(id - 1 + profileOffset) % profiles.length] : null;
   return { id, name: profile ? 'AI ' + id : '你', profile, cards: stack ? deck.splice(0, 2) : [],
-   stack: stack - bet, bet, committed: bet, out: !stack, folded: !stack, pending: stack > bet,
+   stack: stack - bet, bet, committed: bet, out: !stack, folded: !stack, pending: stack > bet, actedAt: null,
    lastAction: id === smallBlind ? '小盲' : id === bigBlind ? '大盲' : '', lastAmount: bet };
  });
  const table = {
   dealer, deck, seats, board: [], street: 0, turn: -1,
-  raises: 0, price: BIG_BLIND, pot: seats[smallBlind].bet + seats[bigBlind].bet, streetComplete: false, result: null, log: [],
+  noLimit: true, minRaise: BIG_BLIND, raises: 0, price: BIG_BLIND, pot: seats[smallBlind].bet + seats[bigBlind].bet, streetComplete: false, result: null, log: [],
   preflopEntered: false, heroPreflopActed: false,
   heroStats: { hands: 1, openOpportunities: 0, opens: 0, vpip: 0, pfr: 0, flops: 0, showdowns: 0, showdownWins: 0, showdownSplits: 0 }
  };
@@ -86,13 +86,27 @@ function newHand(seatCount, dealer, random = Math.random, profileOffset = 0, sta
 }
 
 function choices(table) {
- if (table.result || table.streetComplete) return null;
+ if (table.result || table.streetComplete || table.turn < 0) return null;
  const seat = table.seats[table.turn];
  const opponents = table.seats.filter(other => other !== seat && !other.folded && other.stack > 0);
  const price = opponents.length ? table.price : Math.max(...table.seats.filter(other => !other.folded).map(other => other.bet));
  const toCall = Math.min(seat.stack, Math.max(0, price - seat.bet));
- const raiseBy = table.street < 2 ? 2 : 4;
- return { toCall, raiseBy, canRaise: opponents.some(other => other.stack + other.bet > table.price) && table.raises < 3 && seat.stack >= toCall + raiseBy };
+ const contestable = opponents.some(other => other.stack + other.bet > table.price);
+ const callAllIn = toCall > 0 && toCall === seat.stack;
+ if (!table.noLimit) {
+  const increment = table.street < 2 ? 2 : 4;
+  const raiseTo = table.price + increment;
+  return { toCall, callAllIn, minTo: raiseTo, maxTo: raiseTo, recommended: raiseTo,
+   canRaise: contestable && table.raises < 3 && seat.stack >= toCall + increment };
+ }
+ const maxTo = seat.bet + seat.stack;
+ const minTo = Math.min(maxTo, table.price + table.minRaise);
+ const reopened = seat.actedAt == null || table.price - seat.actedAt >= table.minRaise;
+ const canRaise = contestable && maxTo > table.price && reopened;
+ const suggested = table.street === 0
+  ? (table.raises ? table.price * 3 : Math.round(2.5 * BIG_BLIND))
+  : table.price + Math.round((table.pot + toCall) / 2);
+ return { toCall, callAllIn, canRaise, minTo, maxTo, recommended: Math.min(maxTo, Math.max(minTo, suggested)) };
 }
 
 function setTurn(table, from) {
@@ -168,15 +182,17 @@ function finish(table, live, scores) {
  table.turn = -1;
 }
 
-function play(table, action) {
+function play(table, action, target) {
  const options = choices(table);
  if (!options) return;
- const { toCall, raiseBy, canRaise } = options;
+ const { toCall, canRaise, minTo, maxTo, recommended } = options;
  const seat = table.seats[table.turn];
  const folding = action === 'fold' && toCall > 0;
  const raising = action === 'raise' && canRaise;
  if (!folding && !raising && action !== 'call') return;
- const paid = folding ? 0 : toCall + (raising ? raiseBy : 0);
+ const raiseTo = target ?? recommended;
+ if (raising && (!Number.isSafeInteger(raiseTo) || raiseTo < minTo || raiseTo > maxTo)) return;
+ const paid = folding ? 0 : raising ? raiseTo - seat.bet : toCall;
  if (table.street === 0) {
   if (seat.id === 0) {
    const stats = table.heroStats;
@@ -203,12 +219,17 @@ function play(table, action) {
   seat.lastAmount = raising ? seat.bet : toCall;
   if (!seat.stack) seat.lastAction = '全下';
   if (raising) {
+   const increment = seat.bet - table.price;
+   if (table.noLimit && increment >= table.minRaise) table.minRaise = increment;
    table.price = seat.bet;
    table.raises++;
-   for (const other of table.seats) other.pending = !other.folded;
+   for (const other of table.seats) {
+    other.pending = !other.folded && other.stack > 0 && other.bet < table.price;
+   }
   }
  }
  seat.pending = false;
+ seat.actedAt = table.price;
  table.log.push({ text: seat.name + ' ' + seat.lastAction, amount: seat.lastAmount });
  const live = table.seats.filter(item => !item.folded);
  if (live.length === 1) {
@@ -231,10 +252,12 @@ function advanceStreet(table) {
  table.board.push(...table.deck.splice(0, table.street === 1 ? 3 : 1));
  table.log.push({ text: streets[table.street] });
  table.price = 0;
+ table.minRaise = BIG_BLIND;
  table.raises = 0;
  table.streetComplete = false;
  for (const seat of table.seats) {
   seat.bet = 0;
+  seat.actedAt = null;
   seat.pending = !seat.folded && seat.stack > 0;
   if (!seat.folded && seat.stack) seat.lastAction = '';
   seat.lastAmount = 0;
