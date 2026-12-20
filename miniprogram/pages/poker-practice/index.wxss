@@ -65,3 +65,15 @@ button.raise { background:#813e4c; color:#fff3e2; }
 .footer { display:flex; align-items:center; justify-content:space-between; gap:10rpx; color:#baa9a2; font-size:20rpx; }
 .history-toggle { margin:0; padding:0 12rpx; line-height:44rpx; font-size:20rpx; }
 .history { margin-top:10rpx; padding:11rpx 16rpx; border-radius:13rpx; background:#262023; color:#e8d0c3; font-size:23rpx; line-height:1.45; }
+
+.unit-toggle { flex:none; margin:0; padding:0 12rpx; border:1rpx solid #62504c; line-height:43rpx; font-size:21rpx; }
+.session { margin-left:auto; gap:7rpx; flex-wrap:wrap; justify-content:flex-end; }
+.stats-panel { margin-top:18rpx; padding:17rpx 16rpx; background:#211d1e; border:1rpx solid #433435; border-radius:18rpx; }
+.stats-heading { display:flex; justify-content:space-between; align-items:center; gap:10rpx; font-size:26rpx; font-weight:750; }
+.stats-sample { color:#dfbda7; font-size:21rpx; font-weight:550; }
+.stats-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9rpx; margin-top:12rpx; }
+.metric { min-width:0; background:#2d2527; padding:11rpx 13rpx; border-radius:12rpx; }
+.metric-label { color:#f3ddce; font-size:22rpx; }
+.metric-rate { margin:3rpx 0; color:#f4c58c; font-size:32rpx; font-weight:750; font-variant-numeric:tabular-nums; }
+.metric-base,.stats-note { color:#d1bbb1; font-size:20rpx; line-height:1.5; }
+.stats-note { margin-top:12rpx; }
