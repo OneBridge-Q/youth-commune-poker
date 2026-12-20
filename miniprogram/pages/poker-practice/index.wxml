@@ -88,12 +88,27 @@
     <button wx:if="{{canRaise}}" class="raise" data-action="raise" bindtap="act">{{noLimit&&selectedAllIn?'确认全下':openingBet?'下注 ':'加注到 '}}{{noLimit&&selectedAllIn?'':raiseTo}}</button>
    </view>
   </block>
+  <button wx:if="{{finished&&currentReviewId}}" class="review-current" size="mini" disabled="{{exportingReview}}" data-id="{{currentReviewId}}" bindtap="exportReview">导出本手复盘图</button>
  </view>
  <view class="footer">
   <text>{{noLimit?'无限注':'限注'}} · {{blinds}} · 新桌 {{startingStack}}</text>
   <button wx:if="{{log.length}}" class="history-toggle" bindtap="toggleHistory">{{historyOpen?'收起记录':'行动记录'}}</button>
  </view>
  <view wx:if="{{historyOpen&&log.length}}" class="history"><view wx:for="{{log}}" wx:key="id">{{item.text}}</view></view>
+ <view class="reviews">
+  <view class="stats-heading">
+   <text>手牌复盘</text>
+   <button wx:if="{{reviewRows.length}}" class="history-toggle" bindtap="toggleReviews">{{reviewsOpen?'收起':'查看最近 '+reviewRows.length+' 手'}}</button>
+  </view>
+  <view wx:if="{{!reviewRows.length}}" class="stats-note">完成一手后即可导出复盘图。</view>
+  <block wx:if="{{reviewsOpen}}">
+   <view wx:for="{{reviewRows}}" wx:key="id" class="review-row">
+    <view><view>{{item.size}} 人桌 · 第 {{item.handNumber}} 手 · {{item.result}}</view><view class="stats-note">{{item.when}}</view></view>
+    <button class="history-toggle" disabled="{{exportingReview}}" data-id="{{item.id}}" bindtap="exportReview">导出长图</button>
+   </view>
+  </block>
+ </view>
+ <canvas type="2d" id="review-canvas" class="review-canvas" aria-hidden="true"></canvas>
  <view class="stats-panel" wx:if="{{stats}}">
   <view class="stats-heading"><text>我的练习数据</text><text class="stats-sample">{{labels[tableIndex]}} · {{stats.hands}} 手</text></view>
   <view class="stats-total">累计练习 <text>{{totalHands}}</text> 手</view>
