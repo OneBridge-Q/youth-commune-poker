@@ -77,3 +77,6 @@ button.raise { background:#813e4c; color:#fff3e2; }
 .metric-rate { margin:3rpx 0; color:#f4c58c; font-size:32rpx; font-weight:750; font-variant-numeric:tabular-nums; }
 .metric-base,.stats-note { color:#d1bbb1; font-size:20rpx; line-height:1.5; }
 .stats-note { margin-top:12rpx; }
+
+.stats-total { margin-top:10rpx; color:#f3ddce; font-size:23rpx; }
+.stats-total text { color:#f4c58c; font-weight:800; font-variant-numeric:tabular-nums; }
