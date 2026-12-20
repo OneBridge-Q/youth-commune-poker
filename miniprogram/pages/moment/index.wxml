@@ -10,7 +10,7 @@
 <view wx:if="{{adminPosterConsent.eligible}}" class="card">
  <view class="heading">本次荣誉海报授权</view>
  <view class="muted" style="margin:16rpx 0;">{{adminPosterConsent.granted?'已允许管理员制作及保存本次海报。':adminPosterConsent.hasGrant?'资料或荣誉状态已变化，旧授权当前无效。':'尚未授权管理员制作及保存本次海报。'}}</view>
- <view wx:if="{{!adminPosterConsent.canGrant}}" class="muted">需要有效头像、昵称和完整获奖积分快照才能授权；不影响本人海报功能。</view>
+ <view wx:if="{{!adminPosterConsent.canGrant}}" class="muted">需要有效昵称和完整获奖积分快照才能授权。</view>
  <button wx:if="{{!adminPosterConsent.granted&&adminPosterConsent.canGrant}}" data-grant="yes" bindtap="changeAdminPosterConsent" disabled="{{consentBusy}}" loading="{{consentBusy}}">授权管理员制作本次海报</button>
  <button wx:if="{{adminPosterConsent.hasGrant}}" data-grant="no" bindtap="changeAdminPosterConsent" disabled="{{consentBusy}}" loading="{{consentBusy}}">撤销授权</button>
 </view>

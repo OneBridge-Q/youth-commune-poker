@@ -16,10 +16,10 @@ function createNotifications(cloud, collection, findMember, env = process.env) {
     .orderBy('_id', 'asc').skip(offset).limit(pageSize).get();
    const results = await Promise.allSettled(recipients.map(async recipient => {
     const member = await findMember(db, recipient.openid);
-    if (!member || member._id !== recipient.memberId || member.role !== 'superadmin' || (member.status && member.status !== 'active') ||
-     member.isTest === true) return;
+    if (!member || member._id !== recipient.memberId || !['admin', 'superadmin'].includes(member.role) || (member.status && member.status !== 'active') ||
+     member.isTest === true || member.accountClosureRequestedAt) return;
     const data = {
-     [venueField]: { value: order.venueTitle },
+     [venueField]: { value: Array.from(order.venueTitle).slice(0, 20).join('') },
      [timeField]: { value: order.date + ' ' + order.start }
     };
     if (customerField) data[customerField] = { value: Array.from(order.nickname).slice(0, 20).join('') };

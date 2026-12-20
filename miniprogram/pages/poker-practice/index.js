@@ -181,10 +181,29 @@ Page({
   this.openTable(tableIndex);
  },
 
+ async resetStacks() {
+  if (!this.accountId || !this.table || this.confirmingReset) return;
+  const account = this.accountId;
+  const table = this.table;
+  this.confirmingReset = true;
+  try {
+   const { confirm } = await wx.showModal({
+    title: '重新开局', content: '当前桌所有座位恢复起始筹码。历史手牌和累计统计会保留。', confirmText: '重新开局'
+   });
+   if (confirm && this.accountId === account && this.table === table) this.restartTable();
+  } finally {
+   this.confirmingReset = false;
+  }
+ },
+
  restartTable() {
-  if (!this.data.matchFinished) return;
+  if (!this.accountId) return;
+  clearTimeout(this.timer);
+  this.timer = null;
+  this.dealing = false;
+  this.sweeping = false;
   this.table = null;
-  this.setData({ handNumber: 0, wins: 0, losses: 0, ties: 0 });
+  this.setData({ handNumber: 0, wins: 0, losses: 0, ties: 0, currentReviewId: 0 });
   this.nextHand();
  },
 

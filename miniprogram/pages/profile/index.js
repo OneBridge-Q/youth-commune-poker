@@ -2,7 +2,7 @@ const {loadStoreCode,storeCodeError}=require('../../utils/store-check-in');
 const SIGNED_OUT='redcircle:signed-out';
 function displayScore(value){return typeof value==='number'&&isFinite(value)?String(value):'0';}
 Page({
- data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,adminAccessError:'',memberCount:null,adminExpanded:false,rewardExpanded:false,champions:[],championPreview:[],showAllChampions:false,championsLoading:false,championsError:''},
+ data:{loading:true,error:'',registered:false,nickname:'',avatarSrc:'',initial:'圈',skillDisplay:'—',charmDisplay:'—',isAdmin:false,isSuperAdmin:false,signupTemplateId:'',signupSubscribing:false,adminAccessError:'',memberCount:null,adminExpanded:false,rewardExpanded:false,champions:[],championPreview:[],showAllChampions:false,championsLoading:false,championsError:''},
  onLoad:function(){wx.setNavigationBarTitle({title:'我的 · 红圈青年'});},
  onShow:function(){this.loadProfile();},
  onHide:function(){clearTimeout(this._codeTimer);this._seq=(this._seq||0)+1;},
@@ -10,7 +10,7 @@ Page({
  loadProfile:function(){
   var page=this,seq=(page._seq||0)+1;page._seq=seq;
   clearTimeout(page._codeTimer);
-  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,adminAccessError:'',memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],championsLoading:false,championNextOffset:0,championsError:''});
+  page.setData({adminCode:'',adminCodeError:false,loading:true,error:'',registered:false,isAdmin:false,isSuperAdmin:false,signupTemplateId:'',signupSubscribing:false,adminAccessError:'',memberCount:null,avatarSrc:'',nickname:'',skillDisplay:'—',charmDisplay:'—',champions:[],championPreview:[],championsLoading:false,championNextOffset:0,championsError:''});
   if(wx.getStorageSync(SIGNED_OUT)){
    page.setData({loading:false,signedOut:true,adminExpanded:false});
    return;
@@ -34,6 +34,11 @@ Page({
     page.setData({isAdmin,isSuperAdmin,adminAccessError:'',...(!isAdmin?{adminExpanded:false}:{})});
     if(isAdmin&&page.data.adminExpanded)page.loadAdminCode();
     if(isSuperAdmin)page.loadMemberCount(seq);
+    if(isAdmin){
+     wx.cloud.callFunction({name:'activityMember',data:{action:'signupNotificationSettings'}}).then(({result})=>{
+      if(seq===page._seq)page.setData({signupTemplateId:result?.templateId||''});
+     }).catch(()=>{});
+    }
    }).catch(function(error){
     if(seq!==page._seq)return;
     // FORBIDDEN is the normal response for a non-admin; transport/deployment errors are retriable.
@@ -42,6 +47,27 @@ Page({
      adminAccessError:/FORBIDDEN/.test(detail)?'':'管理权限检查失败，点击重新检查'});
    });
   }).catch(function(){if(seq===page._seq)page.setData({loading:false,error:'个人资料暂未加载，请重试。',isAdmin:false});});
+ },
+ async subscribeActivitySignups(){
+  const seq=this._seq;
+  const templateId=this.data.signupTemplateId;
+  if(!this.data.isAdmin||!templateId||this.data.signupSubscribing)return;
+  this.setData({signupSubscribing:true});
+  try{
+   const selection=await wx.requestSubscribeMessage({tmplIds:[templateId]});
+   if(seq!==this._seq)return;
+   if(selection[templateId]!=='accept'){
+    wx.showToast({title:'未开启报名提醒',icon:'none'});
+    return;
+   }
+   const {result}=await wx.cloud.callFunction({name:'activityMember',data:{action:'subscribeSignupNotifications',templateId}});
+   if(!result?.saved)throw Error('SUBSCRIPTION_NOT_SAVED');
+   if(seq===this._seq)wx.showToast({title:'报名提醒已开启'});
+  }catch(error){
+   if(seq===this._seq)wx.showToast({title:'订阅失败，请重试',icon:'none'});
+  }finally{
+   if(seq===this._seq)this.setData({signupSubscribing:false});
+  }
  },
  loadMemberCount:function(seq){
   wx.cloud.callFunction({name:'adminProfile',data:{action:'memberCount'}}).then(({result})=>{

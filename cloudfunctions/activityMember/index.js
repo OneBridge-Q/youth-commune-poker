@@ -3,10 +3,12 @@ const {findMember,APP_ID}=require('./memberLookup');
 const cloud=require('wx-server-sdk');
 const {createRegistration,signupId}=require('./registration');
 const {readParticipation}=require('./participation');
+const {createSignupNotifications}=require('./notifications');
 const {feedbackStatus,submitFeedback,readRecaps,eligiblePeriods}=require('./feedback');
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});
 const db=cloud.database({throwOnNotFound:false});
-const register=createRegistration(db);
+const signupNotifications=createSignupNotifications(cloud,db,findMember);
+const register=createRegistration(db,Date.now,signupNotifications.send);
 const valid=s=>typeof s==='string'&&s.length>0&&s.length<=128;
 const view=x=>({id:x._id,title:x.title,productId:x.productId||'',category:x.category==='社交交流'?'主题社交':x.category,description:x.description||'',location:x.location,startDate:x.startDate,startTime:x.startTime,posterFileID:x.posterFileID||'',status:x.status,isTest:x.isTest===true,feeFen:x.feeFen||0,feeLabel:x.feeFen>0?'¥'+(x.feeFen/100).toFixed(2):'免费',capacity:x.capacity||0,remaining:x.capacity>0?Math.max(0,x.capacity-(x.signupCount||0)):null});
 async function attachPosters(activities){
@@ -65,6 +67,10 @@ exports.main=async function(event){
  if(event.action==='mine'){
   const member=await me(),r=await readParticipation(db,member._id);
   return {applications:r.applications,participated:r.participated,formalAttended:r.formalParticipated.length,recapLabels:eligiblePeriods(r.formalParticipated).map(period=>period.label)};
+ }
+ if(['signupNotificationSettings','subscribeSignupNotifications'].includes(event.action)){
+  const member=await me();
+  return signupNotifications.settings(event.action,member,cloud.getWXContext().OPENID,event.templateId);
  }
  if(event.action==='apply'||event.action==='cancel')return register(event.action,event.id,await me());
  throw Error('UNSUPPORTED_ACTION');

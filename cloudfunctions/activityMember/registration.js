@@ -1,12 +1,12 @@
 'use strict';
 const crypto=require('crypto');
 function signupId(a,m){return 'as_'+crypto.createHash('sha256').update(a+':'+m).digest('hex').slice(0,36);}
-function createRegistration(db,clock){
+function createRegistration(db,clock,notify){
  const now=clock||Date.now;
  return async function(action,activityId,member){
   if(!['apply','cancel'].includes(action)||typeof activityId!=='string'||!activityId||activityId.length>128)throw Error('INVALID_INPUT');
   const id=signupId(activityId,member._id);
-  return db.runTransaction(async function(tx){
+  const {notice,...result}=await db.runTransaction(async function(tx){
    const found=await tx.collection('activity_signups').doc(id).get(),s=found.data;
    if(s&&(s.memberId!==member._id||s.activityId!==activityId))throw Error('SIGNUP_CONFLICT');
    const m=(await tx.collection('members').doc(member._id).get()).data;
@@ -35,8 +35,16 @@ function createRegistration(db,clock){
    const snapshot={nickname:m.nickname,title:a.title,category:a.category,startDate:a.startDate,startTime:a.startTime,location:a.location,isTest:a.isTest===true,capacityCounted:a.capacity>0,status:'applied',updatedAt:new Date(now())};
    if(s){await tx.collection('activity_signups').doc(id).update({data:snapshot});}
    else {await tx.collection('activity_signups').doc(id).set({data:Object.assign({activityId:activityId,memberId:m._id,createdAt:new Date(now())},snapshot)});}
-   return {status:'applied',alreadyApplied:false};
+   const notice=notify&&m.isTest!==true&&a.isTest!==true?{
+    activityId,storeId:a.storeId,title:a.title,startDate:a.startDate,startTime:a.startTime,nickname:m.nickname
+   }:null;
+   return {status:'applied',alreadyApplied:false,notice};
   });
+  if(notice){
+   try{await notify(notice);}
+   catch(error){console.warn('[activityMember:notify]',error.errCode||'LOOKUP_FAILED');}
+  }
+  return result;
  };
 }
 module.exports={createRegistration,signupId};

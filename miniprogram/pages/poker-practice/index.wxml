@@ -92,6 +92,7 @@
   <button wx:if="{{finished&&currentReviewId}}" class="review-current" size="mini" disabled="{{exportingReview}}" data-id="{{currentReviewId}}" bindtap="exportReview">导出本手复盘图</button>
  </view>
  <view class="footer">
+  <button class="history-toggle" bindtap="resetStacks">重新开局</button>
   <text>{{noLimit?'无限注':'限注'}} · {{blinds}} · 新桌 {{startingStack}}</text>
   <button wx:if="{{log.length}}" class="history-toggle" bindtap="toggleHistory">{{historyOpen?'收起记录':'行动记录'}}</button>
  </view>

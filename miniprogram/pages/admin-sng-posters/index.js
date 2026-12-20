@@ -5,7 +5,7 @@ const SKIPS={INVALID_PLACEMENT:'赛果槽位异常',INVALID_AWARD:'荣誉未认�
  AWARD_READ_FAILED:'该赛果记录读取失败，请重试或请管理员核查记录',
  MEMBER_READ_FAILED:'该获奖会员记录读取失败，请重试',
  MISSING_SNAPSHOT:'缺少完整获奖时积分快照；不使用当前积分替代',
- PROFILE_UNAVAILABLE:'头像或会员资料不可用，请会员核对个人资料',
+ PROFILE_UNAVAILABLE:'昵称或会员资料不可用，请会员核对个人资料',
  CONSENT_REQUIRED:'会员需在「我的 → 奖励墙 → 本次荣誉海报」授权；头像或昵称变更后需重新授权'};
 const ERRORS={
  APP_ID_MISMATCH:'小程序与云环境不匹配，请检查当前云环境。',
@@ -41,7 +41,7 @@ const label=r=>r.place===2?(r.coRunnerUp?'亚军搭档':'亚军'):r.coChampion?'
 const validRecord=r=>!!r&&typeof r.id==='string'&&!!r.id&&[1,2].includes(r.place)&&
  typeof r.coChampion==='boolean'&&typeof r.coRunnerUp==='boolean'&&
  (!r.coChampion||r.place===1)&&(!r.coRunnerUp||r.place===2)&&
- typeof r.nickname==='string'&&!!r.nickname&&typeof r.avatarFileID==='string'&&!!r.avatarFileID&&
+ typeof r.nickname==='string'&&!!r.nickname&&typeof r.avatarFileID==='string'&&
  [r.posterScores?.skill,r.posterScores?.charisma].every(n=>Number.isSafeInteger(n)&&n>=0)&&
  typeof r.certificateId==='string'&&!!r.certificateId&&typeof r.awardedAt==='string'&&!!r.awardedAt;
 const recordSlot=r=>r?.place===2?(r.coRunnerUp?'coRunnerUpPlacement':'secondPlacement'):
@@ -104,18 +104,16 @@ Page({
     if(this._disposed)return;
     const row={id:record.id,label:label(record),nickname:record.nickname,
      skill:record.posterScores.skill,charisma:record.posterScores.charisma,path:'',error:''};
-    let stage='avatar';
+    let stage='draw';
     try{
      const details=await poster.loadAwardMemberDetails(record.avatarFileID);
-     stage='draw';
      await poster.draw(canvas,record,details);
      stage='export';
      row.path=await this.exportCanvas(canvas);
      if(this._disposed)return;
      this._records.set(record.id,record);
     }catch(e){row.error={
-     avatar:'头像下载或读取失败，请检查该会员头像与云存储访问权限。',
-     draw:'海报绘制失败，请检查模板或头像图片。',
+     draw:'海报绘制失败，请检查海报模板。',
      export:'海报图片导出失败，请重新生成。'
     }[stage];}
     rows.push(row);

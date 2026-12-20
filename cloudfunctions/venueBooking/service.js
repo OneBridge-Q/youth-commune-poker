@@ -158,7 +158,7 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
   }
   const member = await findMember(db, OPENID);
   if (!member || (member.status && member.status !== 'active')) throw Error('REGISTER_REQUIRED');
-  const admin = member.role === 'superadmin';
+  const admin = ['admin', 'superadmin'].includes(member.role) && !member.accountClosureRequestedAt;
   if (['adminList', 'create', 'save', 'delete', 'adminOrders', 'markPaid', 'adminCancel', 'subscribeBookingNotifications'].includes(action) && !admin) throw Error('FORBIDDEN');
   if (action === 'subscribeBookingNotifications') {
    if (member.isTest === true) throw Error('FORBIDDEN');

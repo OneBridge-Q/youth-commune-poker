@@ -53,9 +53,10 @@
      <navigator url="/pages/admin-members/index?mode=directory" class="admin-code-link" hover-class="control-pressed">
       Club成员 <text>{{memberCount===null?'查看名单 ›':memberCount+' 人 ›'}}</text>
      </navigator>
-     <navigator url="/pages/admin-venues/index" class="admin-code-link" hover-class="control-pressed">场地管理 <text>›</text></navigator>
      </block>
+     <navigator url="/pages/admin-venues/index" class="admin-code-link" hover-class="control-pressed">场地管理 <text>›</text></navigator>
      <view class="admin-code-link" hover-class="control-pressed" bindtap="openActivityAdmin">活动管理 <text>›</text></view>
+     <view wx:if="{{signupTemplateId}}" class="admin-code-link" hover-class="control-pressed" bindtap="subscribeActivitySignups">{{signupSubscribing?'正在订阅…':'订阅活动报名微信提醒'}} <text>›</text></view>
      <image wx:if="{{adminCode}}" class="admin-check-in-code" src="{{adminCode}}" mode="aspectFit" binderror="onAdminCodeImageError" show-menu-by-longpress />
      <view wx:if="{{adminCode}}" class="code-note">{{adminCodeDay}} 当日有效 · 北京时间零点更新</view>
      <view wx:elif="{{adminCodeError}}" class="code-note">{{adminCodeError}} <button class="retry-code" bindtap="loadAdminCode">重试</button></view>

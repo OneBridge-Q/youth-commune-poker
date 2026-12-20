@@ -17,10 +17,10 @@ function profile(member){
     member.accountClosureRequestedAt) return null;
  const {nickname,avatarFileID}=member;
  if(typeof nickname!=='string'||Array.from(nickname.trim()).length<2||
-    Array.from(nickname.trim()).length>16||/[\x00-\x1f\x7f]/.test(nickname)||
-    typeof avatarFileID!=='string'||avatarFileID.length>300||
-    !/^cloud:\/\/[a-zA-Z0-9._-]+\/member-avatars\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(avatarFileID))return null;
- return {nickname,avatarFileID};
+    Array.from(nickname.trim()).length>16||/[\x00-\x1f\x7f]/.test(nickname))return null;
+ const validAvatar=typeof avatarFileID==='string'&&avatarFileID.length<=300&&
+  /^cloud:\/\/[a-zA-Z0-9._-]+\/member-avatars\/[a-zA-Z0-9._-]+\.(jpg|jpeg|png|webp)$/i.test(avatarFileID);
+ return {nickname,avatarFileID:validAvatar?avatarFileID:''};
 }
 function profileHash(details){
  return crypto.createHash('sha256').update(JSON.stringify([details.nickname,details.avatarFileID])).digest('hex');

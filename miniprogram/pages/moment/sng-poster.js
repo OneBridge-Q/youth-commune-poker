@@ -20,8 +20,7 @@ async function loadMemberDetails(){
 
 async function loadAwardMemberDetails(fileID){
  const avatar=await avatarImage(fileID);
- if(!avatar||!avatar.path||!(avatar.width>0)||!(avatar.height>0))throw Error('AVATAR_UNAVAILABLE');
- return {avatar,strict:true};
+ return {avatar:avatar?.path&&avatar.width>0&&avatar.height>0?avatar:null,strict:true};
 }
 
 function loadImage(canvas,src){
@@ -34,12 +33,12 @@ function loadImage(canvas,src){
 }
 
 async function draw(canvas,item,details){
- if(details.strict&&(![1,2].includes(item.place)||!details.avatar||!item.nickname||
+ if(details.strict&&(![1,2].includes(item.place)||!item.nickname||
   ![item.posterScores?.skill,item.posterScores?.charisma].every(n=>Number.isSafeInteger(n)&&n>=0)))throw Error('INVALID_POSTER');
  const template=TEMPLATES[item.place]||TEMPLATES[1];
  const [background,avatar]=await Promise.all([
   loadImage(canvas,'/assets/posters/'+template.file+'.jpg'),
-  details.avatar?(details.strict?loadImage(canvas,details.avatar.path):loadImage(canvas,details.avatar.path).catch(()=>null)):null
+  details.avatar?loadImage(canvas,details.avatar.path).catch(()=>null):null
  ]);
  // Render at export size so small QR modules survive the preview layout.
  canvas.width=WIDTH;
@@ -47,17 +46,21 @@ async function draw(canvas,item,details){
  const ctx=canvas.getContext('2d');
  ctx.drawImage(background,0,0,WIDTH,HEIGHT);
 
+ const [avatarX,avatarY,radius]=template.avatar;
+ ctx.save();
+ ctx.beginPath();
+ ctx.arc(avatarX,avatarY,radius,0,Math.PI*2);
+ ctx.clip();
  if(avatar){
-  const [x,y,r]=template.avatar;
   const {width:imageWidth,height:imageHeight}=details.avatar;
   const side=Math.min(imageWidth,imageHeight);
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x,y,r,0,Math.PI*2);
-  ctx.clip();
-  ctx.drawImage(avatar,(imageWidth-side)/2,(imageHeight-side)/2,side,side,x-r,y-r,r*2,r*2);
-  ctx.restore();
+  ctx.drawImage(avatar,(imageWidth-side)/2,(imageHeight-side)/2,side,side,
+   avatarX-radius,avatarY-radius,radius*2,radius*2);
+ }else{
+  ctx.fillStyle=template.color;
+  ctx.fillRect(avatarX-radius,avatarY-radius,radius*2,radius*2);
  }
+ ctx.restore();
 
  const [x,y,w,h]=template.name;
  ctx.fillStyle=template.color;
