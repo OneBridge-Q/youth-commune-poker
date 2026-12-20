@@ -8,8 +8,8 @@ const layouts = {
 };
 const deckPosition = [50, 32];
 const UNIT_KEY = 'pokerPractice:unit';
-const STATS_KEY = 'pokerPractice:stats:v1';
-const SESSION_KEY = 'pokerPractice:session:v1';
+const SESSION_KEY = 'pokerPractice:member-session:v1:';
+const SIGNED_OUT = 'redcircle:signed-out';
 const POINTS_PER_BB = 20;
 
 function readLocal(key) {
@@ -65,21 +65,56 @@ function flight(id, from, to, delay = 0) {
 }
 
 Page({
- data: { labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb' },
- onLoad() {
-  const stored = readLocal(SESSION_KEY);
-  const legacyStats = readLocal(STATS_KEY);
-  this.stats = stored?.stats || legacyStats || {};
-  this.tables = stored?.tables || {};
-  const found = TABLE_SIZES.indexOf(stored?.size);
-  this.setData({ unit: readLocal(UNIT_KEY) === 'points' ? 'points' : 'bb' });
-  this.openTable(found < 0 ? 0 : found);
+ data: { labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb', access: 'loading' },
+ async checkAccess() {
+  const request = (this.accessRequest || 0) + 1;
+  this.accessRequest = request;
+  clearTimeout(this.timer);
+  this.timer = null;
+  this.table = null;
+  this.accountId = '';
+  this.setData({ access: 'loading', flights: [], historyOpen: false });
+  if (readLocal(SIGNED_OUT)) {
+   this.setData({ access: 'signedOut' });
+   return;
+  }
+  try {
+   const { result } = await wx.cloud.callFunction({ name: 'memberHome', data: { action: 'pokerPracticeAccess' } });
+   if (this.accessRequest !== request) return;
+   if (readLocal(SIGNED_OUT)) {
+    this.setData({ access: 'signedOut' });
+    return;
+   }
+   if (result?.registered === false) {
+    this.setData({ access: 'register' });
+    return;
+   }
+   if (result?.allowed === false) {
+    this.setData({ access: 'blocked' });
+    return;
+   }
+   if (!result?.registered || result.allowed !== true || typeof result.accountId !== 'string' || !result.accountId) {
+    throw Error('INVALID_ACCESS_RESPONSE');
+   }
+   this.accountId = result.accountId;
+   const stored = readLocal(SESSION_KEY + this.accountId);
+   this.stats = stored?.stats || {};
+   this.tables = stored?.tables || {};
+   const found = TABLE_SIZES.indexOf(stored?.size);
+   this.setData({ access: 'ready', unit: readLocal(UNIT_KEY + ':' + this.accountId) === 'points' ? 'points' : 'bb' });
+   this.openTable(found < 0 ? 0 : found);
+  } catch (error) {
+   if (this.accessRequest === request) this.setData({ access: 'error' });
+  }
  },
+ goRegister() { wx.navigateTo({ url: '/pages/register/index?from=poker-practice' }); },
+ goSignIn() { wx.switchTab({ url: '/pages/profile/index' }); },
  saveTable() {
+  if (!this.accountId || !this.table) return;
   const size = TABLE_SIZES[this.data.tableIndex];
   const { handNumber, wins, losses, ties } = this.data;
   this.tables[size] = { table: this.table, handNumber, wins, losses, ties };
-  saveLocal(SESSION_KEY, { size, tables: this.tables, stats: this.stats });
+  saveLocal(SESSION_KEY + this.accountId, { size, tables: this.tables, stats: this.stats });
  },
  openTable(tableIndex) {
   const size = TABLE_SIZES[tableIndex];
@@ -99,17 +134,19 @@ Page({
    this.render();
   } else this.nextHand();
  },
- onShow() {
-  if (this.table && !this.timer) this.render();
- },
+ onShow() { this.checkAccess(); },
  onHide() {
+  this.accessRequest = (this.accessRequest || 0) + 1;
   clearTimeout(this.timer);
   this.timer = null;
   this.dealing = false;
   this.sweeping = false;
   this.setData({ flights: [] });
  },
- onUnload() { clearTimeout(this.timer); },
+ onUnload() {
+  this.accessRequest = (this.accessRequest || 0) + 1;
+  clearTimeout(this.timer);
+ },
 
  wait(handler, delay) {
   clearTimeout(this.timer);
@@ -120,6 +157,7 @@ Page({
  },
 
  changeTable(event) {
+  if (!this.accountId) return;
   const tableIndex = Number(event.detail.value);
   if (!TABLE_SIZES[tableIndex] || tableIndex === this.data.tableIndex) return;
   clearTimeout(this.timer);
@@ -138,7 +176,7 @@ Page({
  },
 
  nextHand() {
-  if (this.table && (this.data.matchFinished || !this.table.result)) return;
+  if (!this.accountId || (this.table && (this.data.matchFinished || !this.table.result))) return;
   const handNumber = this.data.handNumber + 1;
   const size = TABLE_SIZES[this.data.tableIndex];
   const previous = this.table;
@@ -251,7 +289,8 @@ Page({
  toggleHistory() { this.setData({ historyOpen: !this.data.historyOpen }); },
  toggleUnit() {
   const unit = this.data.unit === 'bb' ? 'points' : 'bb';
-  saveLocal(UNIT_KEY, unit);
+  if (!this.accountId || !this.table) return;
+  saveLocal(UNIT_KEY + ':' + this.accountId, unit);
   this.setData({ unit });
   this.render(true);
  },
