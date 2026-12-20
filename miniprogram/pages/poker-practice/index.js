@@ -13,8 +13,8 @@ const SESSION_KEY = 'pokerPractice:member-session:v1:';
 const SIGNED_OUT = 'redcircle:signed-out';
 const POINTS_PER_BB = 20;
 const REVIEW_LIMIT = 30;
-const MIN_THINK_MS = 3000;
-const MAX_THINK_MS = 7000;
+const MIN_THINK_MS = 1000;
+const MAX_THINK_MS = 3000;
 
 function aiThinkDelayMs() {
  return MIN_THINK_MS + Math.floor(Math.random() * (MAX_THINK_MS - MIN_THINK_MS + 1));
