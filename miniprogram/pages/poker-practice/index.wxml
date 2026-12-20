@@ -9,6 +9,7 @@
   <picker range="{{labels}}" value="{{tableIndex}}" bindchange="changeTable">
    <view class="table-picker">{{labels[tableIndex]}} <text>⌄</text></view>
   </picker>
+  <button class="unit-toggle" bindtap="toggleUnit" aria-label="切换筹码单位">{{unit==='bb'?'BB':'积分'}} ⇄</button>
   <view class="session"><text>第 {{handNumber}} 手</text><text>{{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text></view>
  </view>
  <view class="table-shell">
@@ -57,8 +58,19 @@
   </view>
  </view>
  <view class="footer">
-  <text>限注 · 1/2 · 每手 100 练习筹码</text>
+  <text>限注 · {{blinds}} · 每手 {{startingStack}}</text>
   <button wx:if="{{log.length}}" class="history-toggle" bindtap="toggleHistory">{{historyOpen?'收起记录':'行动记录'}}</button>
  </view>
  <view wx:if="{{historyOpen&&log.length}}" class="history"><view wx:for="{{log}}" wx:key="id">{{item.text}}</view></view>
+ <view class="stats-panel" wx:if="{{stats}}">
+  <view class="stats-heading"><text>我的练习数据</text><text class="stats-sample">{{labels[tableIndex]}} · {{stats.hands}} 手</text></view>
+  <view class="stats-grid">
+   <view wx:for="{{stats.rows}}" wx:key="label" class="metric">
+    <view class="metric-label">{{item.label}}</view>
+    <view class="metric-rate">{{item.rate}}</view>
+    <view class="metric-base">{{item.detail}}</view>
+   </view>
+  </view>
+  <view class="stats-note">开池只计前面无人自愿入池时的首次加注。摊牌胜率只计独赢，平分 {{stats.showdownSplits}} 次。</view>
+ </view>
 </view>
