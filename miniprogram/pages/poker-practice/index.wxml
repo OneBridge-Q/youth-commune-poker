@@ -52,14 +52,26 @@
   <view class="status" aria-live="polite">{{status}}</view>
   <button wx:if="{{matchFinished}}" class="primary next" bindtap="restartTable">开新牌桌</button>
   <button wx:elif="{{finished}}" class="primary next" bindtap="nextHand">下一手</button>
-  <view wx:elif="{{playerTurn}}" class="actions">
-   <button wx:if="{{toCall}}" class="fold" data-action="fold" bindtap="act">弃牌</button>
-   <button class="primary" data-action="call" bindtap="act">{{toCall?'跟注 '+toCall:'过牌'}}</button>
-   <button wx:if="{{canRaise}}" class="raise" data-action="raise" bindtap="act">{{toCall?'加注到 ':'下注 '}}{{raiseTo}}</button>
-  </view>
+  <block wx:elif="{{playerTurn}}">
+   <view wx:if="{{canRaise&&noLimit}}" class="bet-sizing">
+    <view class="bet-sizing-title"><text>{{openingBet?'下注金额':'加注到'}}</text><text>{{raiseTo}}</text></view>
+    <slider wx:if="{{minRaiseTo<maxRaiseTo}}" class="bet-slider" min="{{minRaiseTo}}" max="{{maxRaiseTo}}" step="1" value="{{raiseTarget}}"
+     activeColor="#f2c28b" backgroundColor="#5b4645" block-color="#fff1db" block-size="19" bindchanging="setRaiseTarget" bindchange="setRaiseTarget"/>
+    <view class="bet-presets">
+     <button wx:if="{{minRaiseTo<maxRaiseTo}}" data-target="{{minRaiseTo}}" bindtap="setRaiseTarget">最小 {{minRaiseLabel}}</button>
+     <button wx:if="{{minRaiseTo<maxRaiseTo}}" data-target="{{recommendedRaise}}" bindtap="setRaiseTarget">推荐 {{recommendedLabel}}</button>
+     <button class="{{selectedAllIn?'preset-selected':''}}" data-target="{{maxRaiseTo}}" bindtap="setRaiseTarget">全下 {{maxRaiseLabel}}</button>
+    </view>
+   </view>
+   <view class="actions">
+    <button wx:if="{{toCall}}" class="fold" data-action="fold" bindtap="act">弃牌</button>
+    <button class="primary" data-action="call" bindtap="act">{{callAllIn?'全下跟注 '+toCall:toCall?'跟注 '+toCall:'过牌'}}</button>
+    <button wx:if="{{canRaise}}" class="raise" data-action="raise" bindtap="act">{{noLimit&&selectedAllIn?'确认全下':openingBet?'下注 ':'加注到 '}}{{noLimit&&selectedAllIn?'':raiseTo}}</button>
+   </view>
+  </block>
  </view>
  <view class="footer">
-  <text>限注 · {{blinds}} · 新桌 {{startingStack}}</text>
+  <text>{{noLimit?'无限注':'限注'}} · {{blinds}} · 新桌 {{startingStack}}</text>
   <button wx:if="{{log.length}}" class="history-toggle" bindtap="toggleHistory">{{historyOpen?'收起记录':'行动记录'}}</button>
  </view>
  <view wx:if="{{historyOpen&&log.length}}" class="history"><view wx:for="{{log}}" wx:key="id">{{item.text}}</view></view>
