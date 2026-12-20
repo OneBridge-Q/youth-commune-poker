@@ -1,10 +1,19 @@
 <block wx:if="{{mode==='create'||mode==='edit'}}">
-<view class="card"><view class="heading">{{mode==='edit'?'编辑活动':'发布一场红圈活动'}}</view><view class="muted">{{mode==='edit'?'已报名成员仍保留报名记录。':'先创建草稿，确认信息后再发布。'}}</view></view>
+<view class="card"><view class="heading">{{mode==='edit'?'编辑活动':'发布一场红圈活动'}}</view><view class="muted">{{mode==='edit'?'已报名成员仍保留报名记录。':'单场活动可先存草稿，固定活动按期发布。'}}</view></view>
 <view wx:if="{{loading}}" class="card">加载中…</view><view wx:elif="{{error}}" class="card">{{error}}</view><view wx:else class="card">
  <view class="label">活动名称</view><input disabled="{{busy}}" value="{{title}}" bindinput="onTitle" maxlength="60" placeholder="例如：硬件产品分享会"/>
  <view class="label">活动分类</view><picker disabled="{{busy}}" mode="selector" range="{{categories}}" value="{{categoryIndex}}" bindchange="onCategory"><view class="pick">{{categories[categoryIndex]}} ▼</view></picker>
  <block wx:if="{{themeOptions.length>1}}"><view class="label">首页活动主题</view><picker disabled="{{busy}}" range="{{themeOptions}}" range-key="name" value="{{themeIndex}}" bindchange="onTheme"><view class="pick">{{themeOptions[themeIndex].name}} ▼</view></picker><view class="muted">指定主题后，活动将准确展示在首页对应模块。</view></block>
  <view class="label">日期与时间</view><view class="row"><picker disabled="{{busy}}" mode="date" value="{{date}}" bindchange="onDate"><view class="pick">{{date}} ▼</view></picker><picker disabled="{{busy}}" mode="time" value="{{time}}" bindchange="onTime"><view class="pick">{{time}} ▼</view></picker></view>
+ <block wx:if="{{mode==='create'}}">
+  <view class="label">活动频率</view>
+  <picker disabled="{{busy}}" range="{{repeatOptions}}" value="{{repeatIndex}}" bindchange="onRepeat"><view class="pick">{{repeatOptions[repeatIndex]}} ▼</view></picker>
+  <block wx:if="{{repeatIndex}}">
+   <view class="label">截止日期</view>
+   <picker disabled="{{busy}}" mode="date" start="{{date}}" value="{{repeatUntil||date}}" bindchange="onRepeatUntil"><view class="pick">{{repeatUntil||'选择截止日期'}} ▼</view></picker>
+   <view class="muted">从首场日期起按所选频率安排，最多发布 30 场。每周活动沿用首场的星期和时间。</view>
+  </block>
+ </block>
  <view class="label">活动地点</view><input disabled="{{busy}}" value="{{location}}" bindinput="onLocation" maxlength="120" placeholder="输入具体场地信息"/>
  <view class="label">活动介绍</view><textarea disabled="{{busy}}" value="{{description}}" bindinput="onDescription" maxlength="500" placeholder="活动内容、适合人群、注意事项"/>
  <view class="label">报名费用</view><view class="row"><text>{{feeEnabled?'付费报名':'免费报名'}}</text><switch checked="{{feeEnabled}}" disabled="{{busy}}" bindchange="onFeeEnabled"/></view>
@@ -14,7 +23,7 @@
  <image wx:if="{{posterLocalPath||posterFileID}}" src="{{posterLocalPath||posterFileID}}" mode="widthFix" style="display:block;width:100%;border-radius:14rpx;margin:18rpx 0;"/>
  <button size="mini" disabled="{{busy}}" bindtap="choosePoster">{{posterLocalPath||posterFileID?'重新选择海报':'上传活动海报'}}</button><button wx:if="{{posterLocalPath||posterFileID}}" size="mini" disabled="{{busy}}" bindtap="removePoster">移除海报</button>
  <view wx:if="{{mode==='create'}}" class="row" style="margin-top:24rpx;align-items:center;"><text>测试活动（不计正式成长）</text><switch disabled="{{busy}}" checked="{{isTest}}" bindchange="onTest"/></view>
- <button type="primary" bindtap="create" loading="{{busy}}" disabled="{{busy}}" style="margin-top:25rpx;">{{mode==='edit'?'保存修改':'创建活动草稿'}}</button>
+ <button type="primary" bindtap="create" loading="{{busy}}" disabled="{{busy}}" style="margin-top:25rpx;">{{mode==='edit'?'保存修改':repeatIndex?'发布固定活动':'创建活动草稿'}}</button>
 </view>
 </block>
 <block wx:else>
