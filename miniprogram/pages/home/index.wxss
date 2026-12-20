@@ -11,3 +11,10 @@ page{background:#FAF8F6;color:#242424}.home-shell{padding:10rpx 0 42rpx}.brand-t
 .join-button{flex-shrink:0;margin:0 0 0 16rpx;padding:0 18rpx;line-height:70rpx;background:#AC3048;color:#fff;font-size:26rpx;font-weight:750;border:2rpx solid #832138;border-bottom-width:7rpx;border-radius:22rpx}
 .join-button::after{border:0}
 .join-button.button-hover,.home-pressed{transform:translateY(3rpx);opacity:.84}
+
+.practice-entry { display:flex; align-items:center; gap:18rpx; margin:22rpx 24rpx 0; padding:17rpx 20rpx; border-radius:20rpx; background:#e7f0ea; color:#164b40; }
+.practice-icon { display:flex; align-items:center; justify-content:center; flex:none; width:62rpx; height:62rpx; border-radius:14rpx; background:#164b40; color:#fffaf0; font-size:34rpx; }
+.practice-copy { flex:1; }
+.practice-title { font-size:29rpx; font-weight:750; }
+.practice-caption { margin-top:4rpx; font-size:23rpx; color:#46675b; }
+.practice-arrow { font-size:39rpx; }
