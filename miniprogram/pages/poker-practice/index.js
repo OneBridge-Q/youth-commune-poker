@@ -13,6 +13,7 @@ const SESSION_KEY = 'pokerPractice:member-session:v1:';
 const SIGNED_OUT = 'redcircle:signed-out';
 const POINTS_PER_BB = 20;
 const REVIEW_LIMIT = 30;
+const DEFAULT_TABLE_INDEX = TABLE_SIZES.indexOf(6);
 const MIN_THINK_MS = 1000;
 const MAX_THINK_MS = 3000;
 
@@ -73,7 +74,7 @@ function flight(id, from, to, delay = 0) {
 }
 
 Page({
- data: { modelVersion: VERSION, labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb', access: 'loading' },
+ data: { modelVersion: VERSION, labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: DEFAULT_TABLE_INDEX, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb', access: 'loading' },
  async checkAccess() {
   const request = (this.accessRequest || 0) + 1;
   this.accessRequest = request;
@@ -112,7 +113,7 @@ Page({
    this.reviewSequence = stored?.reviewSequence || 0;
    const found = TABLE_SIZES.indexOf(stored?.size);
    this.setData({ access: 'ready', unit: readLocal(UNIT_KEY + ':' + this.accountId) === 'points' ? 'points' : 'bb' });
-   this.openTable(found < 0 ? 0 : found);
+   this.openTable(found < 0 ? DEFAULT_TABLE_INDEX : found);
   } catch (error) {
    if (this.accessRequest === request) this.setData({ access: 'error' });
   }
