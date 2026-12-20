@@ -80,3 +80,10 @@ button.raise { background:#813e4c; color:#fff3e2; }
 
 .stats-total { margin-top:10rpx; color:#f3ddce; font-size:23rpx; }
 .stats-total text { color:#f4c58c; font-weight:800; font-variant-numeric:tabular-nums; }
+
+.bet-sizing { margin-top:10rpx; padding:10rpx 12rpx 12rpx; background:#262023; border:1rpx solid #594143; border-radius:14rpx; }
+.bet-sizing-title { display:flex; justify-content:space-between; gap:10rpx; color:#f4d6bf; font-size:22rpx; font-weight:750; }
+.bet-slider { margin:8rpx 3rpx; }
+.bet-presets { display:flex; flex-wrap:wrap; gap:7rpx; }
+.bet-presets button { flex:1; margin:0; padding:0 6rpx; white-space:nowrap; line-height:44rpx; font-size:20rpx; }
+.bet-presets .preset-selected { background:#813e4c; color:#fff3e2; }
