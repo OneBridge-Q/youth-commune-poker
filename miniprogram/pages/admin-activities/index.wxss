@@ -3,3 +3,8 @@
 .stats-row{display:flex;background:#F6F4F0;border-radius:16rpx;margin:18rpx 0;padding:20rpx 8rpx}.stats-row view{flex:1;text-align:center;color:#76675B;font-size:23rpx}.stats-row text{display:block;font-size:38rpx;font-weight:700;color:#292421;margin-bottom:6rpx}
 
 .filter-row{display:flex;flex-wrap:wrap;gap:12rpx;margin:20rpx 0}.filter-chip{padding:14rpx 20rpx;background:#F0ECE6;color:#74665B;border-radius:30rpx;font-size:25rpx}.filter-chip.active{background:#C53236;color:#fff}
+
+.series-header { display:flex; align-items:center; justify-content:space-between; gap:12rpx; margin-top:16rpx; padding:14rpx 15rpx; border:1rpx solid #e3d9d0; border-radius:14rpx; background:#f7f1ed; }
+.series-copy { flex:1; min-width:0; }
+.series-header button { flex:none; margin:0; }
+.series-child { margin-left:13rpx; padding-left:13rpx; border-left:3rpx solid #e3d9d0; }

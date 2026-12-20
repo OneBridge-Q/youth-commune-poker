@@ -3,7 +3,7 @@ function stage(a,now){if(a.status==='cancelled')return 'cancelled';if(a.status==
 var stageLabels={draft:'草稿',upcoming:'报名中',started:'已开始',ended:'已结束',cancelled:'已取消'};
 function themes(category){return [{id:'',name:'不指定主题'}].concat(club.products.filter(function(p){return p.category===category;}));}
 Page({
- data:{repeatOptions:['不重复','每天','每周'],repeatIndex:0,repeatUntil:'',requireContactPhone:false,editVersion:0,editId:'',posterFileID:'',filter:'all',filters:[{id:'all',name:'全部'},{id:'upcoming',name:'报名中'},{id:'draft',name:'草稿'},{id:'started',name:'已开始'},{id:'ended',name:'已结束'},{id:'cancelled',name:'已取消'}],visible:[],feeEnabled:false,feeInput:'',capacityInput:'',mode:'manage',title:'',description:'',location:'',date:'',time:'19:30',categories:['主题社交','德州活动','知识分享','户外运动','创业共创','其他'],categoryIndex:0,themeOptions:themes('主题社交'),themeIndex:0,activities:[],isSuperAdmin:false,loading:false,busy:false,error:'',posterLocalPath:'',posterExt:'jpg',isTest:false},
+ data:{repeatOptions:['不重复','每天','每周'],repeatIndex:0,repeatUntil:'',requireContactPhone:false,editVersion:0,editId:'',posterFileID:'',filter:'all',filters:[{id:'all',name:'全部'},{id:'upcoming',name:'报名中'},{id:'draft',name:'草稿'},{id:'started',name:'已开始'},{id:'ended',name:'已结束'},{id:'cancelled',name:'已取消'}],visible:[],expandedSeries:[],feeEnabled:false,feeInput:'',capacityInput:'',mode:'manage',title:'',description:'',location:'',date:'',time:'19:30',categories:['主题社交','德州活动','知识分享','户外运动','创业共创','其他'],categoryIndex:0,themeOptions:themes('主题社交'),themeIndex:0,activities:[],isSuperAdmin:false,loading:false,busy:false,error:'',posterLocalPath:'',posterExt:'jpg',isTest:false},
  onLoad:function(o){var mode=o&&['create','edit'].indexOf(o.mode)>=0?o.mode:'manage';wx.setNavigationBarTitle({title:mode==='edit'?'编辑活动':mode==='create'?'创建活动':'活动管理'});this.setData({mode:mode,date:new Date(Date.now()+86400000+28800000).toISOString().slice(0,10),editId:o&&o.id||''});if(mode==='edit')this.loadEdit();},
  onShow:function(){
   if(this.data.mode!=='manage')return;
@@ -36,7 +36,46 @@ Page({
  load:function(){var page=this;page.setData({loading:true,error:''});
   wx.cloud.callFunction({name:'activityAdmin',data:{action:'list'}}).then(function(r){page.setData({activities:((r.result&&r.result.activities)||[]).map(function(a){var known=typeof a.registered==='number'&&typeof a.checkedIn==='number';var st=stage(a,Date.now());return Object.assign({},a,{stage:st,stageLabel:st==='upcoming'&&a.feeFen>0?'待开放支付':stageLabels[st],canEdit:st==='draft'||(st==='upcoming'&&a.checkedIn===0),registered:known?a.registered:'—',checkedIn:known?a.checkedIn:'—',attendanceRate:known?(a.registered?Math.round((a.registeredCheckedIn??a.checkedIn)/a.registered*100)+'%':'—'):'—'});}),loading:false});page.filterRows();}).catch(function(e){console.error('[admin:activities:list]',e);page.setData({loading:false,error:'无法加载活动，请检查管理员权限及云函数部署'});});
  },
- filterRows:function(){var f=this.data.filter;this.setData({visible:this.data.activities.filter(function(a){return f==='all'||f===a.stage;})});},
+ filterRows(){
+  const { filter, expandedSeries } = this.data;
+  const rows = this.data.activities.filter(row => filter==='all'||filter===row.stage);
+  const groups = new Map();
+  for (const row of rows) {
+   if (!row.seriesId) continue;
+   if (!groups.has(row.seriesId)) groups.set(row.seriesId, []);
+   groups.get(row.seriesId).push(row);
+  }
+  const visible = [];
+  const seen = new Set();
+  for (const row of rows) {
+   const series = groups.get(row.seriesId);
+   if (!series || series.length===1) {
+    visible.push(row);
+    continue;
+   }
+   if (seen.has(row.seriesId)) continue;
+   seen.add(row.seriesId);
+   const upcoming = series.filter(item => item.stage==='upcoming').reverse();
+   const preview = upcoming[0] || series[0];
+   const expanded = expandedSeries.includes(row.seriesId);
+   visible.push({
+    id: row.seriesId, group: true, title: preview.title, isTest: preview.isTest,
+    count: series.length, expanded, next: upcoming.length ? preview.startDate+' '+preview.startTime : ''
+   });
+   if (expanded) {
+    for (const item of [...upcoming,...series.filter(item => item.stage!=='upcoming')]) {
+     visible.push({...item, seriesChild:true});
+    }
+   }
+  }
+  this.setData({visible});
+ },
+ toggleSeries(e){
+  const id=e.currentTarget.dataset.id;
+  const expanded=this.data.expandedSeries;
+  this.setData({expandedSeries:expanded.includes(id)?expanded.filter(key=>key!==id):expanded.concat(id)});
+  this.filterRows();
+ },
  chooseFilter:function(e){this.setData({filter:e.currentTarget.dataset.filter});this.filterRows();},
  edit:function(e){wx.navigateTo({url:'/pages/admin-activities/index?mode=edit&id='+encodeURIComponent(e.currentTarget.dataset.id)});},
  loadEdit:function(){var page=this;page.setData({loading:true,error:''});wx.cloud.callFunction({name:'activityAdmin',data:{action:'get',id:page.data.editId}}).then(function(r){var a=r.result&&r.result.activity;if(!a)throw Error('NOT_FOUND');var i=page.data.categories.indexOf(a.category);if(i<0)i=page.data.categories.length-1;var opts=themes(page.data.categories[i]),theme=opts.findIndex(function(p){return p.id===a.productId;});page.setData({editVersion:a.editVersion,requireContactPhone:a.requireContactPhone===true,title:a.title,description:a.description,location:a.location,date:a.startDate,time:a.startTime,categoryIndex:i,themeOptions:opts,themeIndex:Math.max(0,theme),feeEnabled:a.feeFen>0,feeInput:a.feeFen>0?String(a.feeFen/100):'',capacityInput:a.capacity?String(a.capacity):'',posterFileID:a.posterFileID||'',isTest:a.isTest,loading:false});}).catch(function(){page.setData({loading:false,error:'活动加载失败，请返回重试'});});},

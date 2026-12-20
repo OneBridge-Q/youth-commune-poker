@@ -18,7 +18,8 @@ Page({
   }).catch(function(){if(seq===page._loadSeq)page.setData({memberLoading:false,memberError:'成员资料暂未加载，活动仍可浏览。'});});
   wx.cloud.callFunction({name:'activityMember',data:{action:'list'}}).then(function(r){
    if(seq!==page._loadSeq)return;
-   page.setData({eventsLoading:false,events:club.upcoming((r.result&&r.result.activities)||[],Date.now()).slice(0,3)});
+   var now=Date.now();
+   page.setData({eventsLoading:false,events:club.upcoming((r.result&&r.result.activities)||[],now,now+24*60*60*1000).slice(0,3)});
   }).catch(function(){if(seq===page._loadSeq)page.setData({eventsLoading:false,eventsError:'活动加载失败，请点击重试。'});});
   wx.cloud.callFunction({name:'activityRecaps',data:{action:'list'}}).then(function(r){
    if(seq!==page._loadSeq)return;

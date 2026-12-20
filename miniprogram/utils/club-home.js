@@ -22,8 +22,8 @@ function startMillis(activity){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(activity.startDate||'')||!/^\d{2}:\d{2}$/.test(activity.startTime||''))return NaN;
  return Date.parse(activity.startDate+'T'+activity.startTime+':00+08:00');
 }
-function upcoming(rows,now){
- return rows.filter(function(a){return a.status==='published'&&a.isTest!==true&&startMillis(a)>now;})
+function upcoming(rows,now,until=Infinity){
+ return rows.filter(function(a){var time=startMillis(a);return a.status==='published'&&a.isTest!==true&&time>now&&time<=until;})
   .sort(function(a,b){return startMillis(a)-startMillis(b);});
 }
 module.exports={products:products,findProduct:findProduct,matches:matches,upcoming:upcoming};
