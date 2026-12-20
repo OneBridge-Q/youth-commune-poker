@@ -96,10 +96,19 @@ button.raise { background:#813e4c; color:#fff3e2; }
 
 .review-current { display:block; margin:8rpx auto 0; line-height:46rpx; font-size:23rpx; }
 .reviews { margin-top:16rpx; padding:14rpx 16rpx; border:1rpx solid #433435; border-radius:18rpx; background:#211d1e; }
-.review-row { display:flex; align-items:center; justify-content:space-between; gap:12rpx; padding:12rpx 0; border-top:1rpx solid #433435; font-size:23rpx; }
+.review-row { padding:13rpx 0 15rpx; border-top:1rpx solid #433435; font-size:23rpx; }
+.review-row-header { display:flex; align-items:center; justify-content:space-between; gap:12rpx; }
 .review-row .stats-note { margin:3rpx 0 0; }
 .review-row .history-toggle { flex:none; }
 .review-canvas { position:fixed; left:-10000px; top:0; width:1px; height:1px; pointer-events:none; }
+
+.review-cover { display:flex; gap:16rpx; margin-top:9rpx; }
+.review-card-label { margin-bottom:5rpx; color:#d8bfb2; font-size:20rpx; }
+.review-cards { display:flex; gap:5rpx; }
+.review-card { display:flex; flex-direction:column; justify-content:space-between; box-sizing:border-box; width:46rpx; height:56rpx; padding:3rpx 5rpx; background:#fff5e7; color:#2c2527; border-radius:6rpx; font-size:21rpx; font-weight:800; line-height:1; }
+.review-card text:last-child { align-self:flex-end; }
+.review-card.red { color:#a42e44; }
+.review-card.unplayed { background:#3c2c30; border:1rpx dashed #805c57; }
 
 .table-brand { position:absolute; left:50%; top:65%; width:72rpx; height:72rpx; transform:translate(-50%,-50%); border-radius:50%; overflow:hidden; opacity:.48; pointer-events:none; }
 .table-brand-image { position:absolute; left:50%; top:50%; width:102rpx; height:102rpx; transform:translate(-50%,-50%); }

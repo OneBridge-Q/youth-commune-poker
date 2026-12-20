@@ -34,6 +34,13 @@ function captureHand(table, handNumber, completedAt = Date.now()) {
  };
 }
 
+function reviewCards(hand) {
+ return {
+  hole: hand.players.find(seat => seat.id === 0).cards.slice(0, 2),
+  board: hand.rounds.flatMap(round => round.cards).slice(0, 5)
+ };
+}
+
 function reviewLines(hand, unit) {
  const format = value => unit === 'points' ? (value / BIG_BLIND) * 20 + '分' : value / BIG_BLIND + 'BB';
  const lines = [];
@@ -42,6 +49,7 @@ function reviewLines(hand, unit) {
  const dateLabel = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
  add('title', '扑克智力训练 · 手牌复盘');
  add('muted', dateLabel + ' ｜ ' + hand.size + ' 人桌 · 第 ' + hand.handNumber + ' 手 · ' + (hand.noLimit ? '无限注' : '限注'));
+ lines.push({ kind: 'cover', cards: reviewCards(hand) });
  add('section', '发牌前 · 座位与起始筹码');
  add('muted', '盲注 ' + format(1) + ' / ' + format(BIG_BLIND));
  for (const seat of hand.players) {
@@ -92,6 +100,31 @@ const styles = {
  muted: { size: 20, height: 31, color: '#d8bfb2', weight: 'normal' }
 };
 
+function drawCardGroup(ctx, caption, cards, slots, x, y) {
+ ctx.fillStyle = '#e2c9bc';
+ ctx.font = 'bold 21px sans-serif';
+ ctx.fillText(caption, x, y + 12);
+ for (let index = 0; index < slots; index++) {
+  const card = cards[index];
+  const left = x + index * 62;
+  const top = y + 29;
+  if (!card) {
+   ctx.fillStyle = '#3c2c30';
+   ctx.fillRect(left, top, 54, 68);
+   ctx.strokeStyle = '#805c57';
+   ctx.strokeRect(left, top, 54, 68);
+   continue;
+  }
+  ctx.fillStyle = '#fff5e7';
+  ctx.fillRect(left, top, 54, 68);
+  ctx.fillStyle = 'hd'.includes(card[1]) ? '#a42e44' : '#2c2527';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText(card[0] === 'T' ? '10' : card[0], left + 7, top + 18);
+  ctx.font = 'bold 30px sans-serif';
+  ctx.fillText(suit[card[1]], left + 23, top + 49);
+ }
+}
+
 function drawReview(canvas, lines) {
  const ctx = canvas.getContext('2d');
  const columnWidth = 720;
@@ -101,6 +134,11 @@ function drawReview(canvas, lines) {
  const columns = [[]];
  let height = inset;
  for (const line of lines) {
+  if (line.kind === 'cover') {
+   columns[columns.length - 1].push({ cover: line.cards, y: height + 5 });
+   height += 116;
+   continue;
+  }
   const style = styles[line.kind];
   ctx.font = font(style);
   const rows = [];
@@ -134,7 +172,12 @@ function drawReview(canvas, lines) {
   const x = index * columnWidth;
   ctx.fillStyle = '#302327';
   ctx.fillRect(x + 12, 12, columnWidth - 24, logicalHeight - 24);
-  for (const { rows, style, y } of column) {
+  for (const { rows, style, y, cover } of column) {
+   if (cover) {
+    drawCardGroup(ctx, '你的手牌', cover.hole, 2, x + inset, y);
+    drawCardGroup(ctx, '公共牌', cover.board, 5, x + inset + 168, y);
+    continue;
+   }
    ctx.font = font(style);
    ctx.fillStyle = style.color;
    rows.forEach((text, i) => ctx.fillText(text, x + inset, y + (i + .5) * style.height));
@@ -143,4 +186,4 @@ function drawReview(canvas, lines) {
  return { width: canvas.width, height: canvas.height };
 }
 
-module.exports = { captureHand, reviewLines, drawReview };
+module.exports = { captureHand, reviewCards, reviewLines, drawReview };

@@ -1,5 +1,5 @@
 const { newHand, choices, play, advanceStreet, aiAction, streets, TABLE_SIZES, BIG_BLIND, START_STACK } = require('./table');
-const { captureHand, reviewLines, drawReview } = require('./review');
+const { captureHand, reviewCards, reviewLines, drawReview } = require('./review');
 
 const symbols = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const layouts = {
@@ -271,11 +271,16 @@ Page({
  },
 
  refreshReviewRows() {
-  const reviewRows = this.reviews.map(review => ({
-   id: review.id, size: review.size, handNumber: review.handNumber,
-   when: new Date(review.completedAt).toLocaleString('zh-CN', { hour12: false }),
-   result: review.heroWon ? '胜' : review.heroSplit ? '平分' : '负'
-  }));
+  const reviewRows = this.reviews.map(review => {
+   const { hole, board } = reviewCards(review);
+   return {
+    id: review.id, size: review.size, handNumber: review.handNumber,
+    when: new Date(review.completedAt).toLocaleString('zh-CN', { hour12: false }),
+    result: review.heroWon ? '胜' : review.heroSplit ? '平分' : '负',
+    hole: hole.map(card => cardView(card)), board: board.map(card => cardView(card)),
+    emptyBoard: Array.from({ length: 5 - board.length }, (_, index) => index)
+   };
+  });
   const id = this.table?.archivedReviewId;
   this.setData({ reviewRows, currentReviewId: this.reviews.some(review => review.id === id) ? id : 0 });
  },

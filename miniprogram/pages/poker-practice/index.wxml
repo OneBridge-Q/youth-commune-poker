@@ -104,8 +104,25 @@
   <view wx:if="{{!reviewRows.length}}" class="stats-note">完成一手后即可导出复盘图。</view>
   <block wx:if="{{reviewsOpen}}">
    <view wx:for="{{reviewRows}}" wx:key="id" class="review-row">
-    <view><view>{{item.size}} 人桌 · 第 {{item.handNumber}} 手 · {{item.result}}</view><view class="stats-note">{{item.when}}</view></view>
-    <button class="history-toggle" disabled="{{exportingReview}}" data-id="{{item.id}}" bindtap="exportReview">导出长图</button>
+    <view class="review-row-header">
+     <view><view>{{item.size}} 人桌 · 第 {{item.handNumber}} 手 · {{item.result}}</view><view class="stats-note">{{item.when}}</view></view>
+     <button class="history-toggle" disabled="{{exportingReview}}" data-id="{{item.id}}" bindtap="exportReview">导出长图</button>
+    </view>
+    <view class="review-cover">
+     <view>
+      <view class="review-card-label">你的手牌</view>
+      <view class="review-cards">
+       <view wx:for="{{item.hole}}" wx:for-item="card" wx:key="id" class="review-card {{card.red?'red':''}}"><text>{{card.rank}}</text><text>{{card.suit}}</text></view>
+      </view>
+     </view>
+     <view>
+      <view class="review-card-label">公共牌</view>
+      <view class="review-cards">
+       <view wx:for="{{item.board}}" wx:for-item="card" wx:key="id" class="review-card {{card.red?'red':''}}"><text>{{card.rank}}</text><text>{{card.suit}}</text></view>
+       <view wx:for="{{item.emptyBoard}}" wx:for-item="slot" wx:key="*this" class="review-card unplayed"></view>
+      </view>
+     </view>
+    </view>
    </view>
   </block>
  </view>
