@@ -60,7 +60,7 @@ Page({
  async search(){
   const keyword=this.data.keyword.trim();
   if(this.data.busy)return;
-  if(Array.from(keyword).length<2)return this.setData({error:'请输入成员的完整昵称。'});
+  if(!keyword)return this.setData({error:'请输入完整昵称或成员编号。'});
   this.setData({busy:true,error:''});
   try{
    const {result}=await wx.cloud.callFunction({name:'adminProfile',data:{action:'findCandidates',keyword}});
@@ -72,7 +72,7 @@ Page({
  confirm(e){
   if(this.data.busy)return;
   const member=this.data.members.find(m=>m.id===e.currentTarget.dataset.id);
-  if(!member)return;
+  if(!member||(member.role&&member.role!=='member'))return;
   wx.showModal({
    title:'指派门店管理员',
    content:member.nickname+' 将获得本门店的管理和指派权限。确认指派？',
@@ -85,7 +85,7 @@ Page({
   try{
    const {result}=await wx.cloud.callFunction({name:'adminProfile',data:{action:'appointAdmin',memberId}});
    if(!result||!result.appointed)throw Error('APPOINT_FAILED');
-   this.setData({members:this.data.members.filter(m=>m.id!==memberId)});
+   this.setData({members:this.data.members.map(m=>m.id===memberId?{...m,role:result.role||'admin'}:m)});
    wx.showToast({title:'指派成功'});
   }catch(e){this.setData({error:'指派失败，请重新搜索并确认该成员仍符合条件。'});}
   finally{this.setData({busy:false});}
