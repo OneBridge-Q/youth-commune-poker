@@ -13,6 +13,12 @@ const SESSION_KEY = 'pokerPractice:member-session:v1:';
 const SIGNED_OUT = 'redcircle:signed-out';
 const POINTS_PER_BB = 20;
 const REVIEW_LIMIT = 30;
+const MIN_THINK_MS = 3000;
+const MAX_THINK_MS = 7000;
+
+function aiThinkDelayMs() {
+ return MIN_THINK_MS + Math.floor(Math.random() * (MAX_THINK_MS - MIN_THINK_MS + 1));
+}
 
 function readLocal(key) {
  try { return wx.getStorageSync(key); } catch (error) { return null; }
@@ -392,7 +398,7 @@ Page({
    ? (hero.stack ? '你赢下整桌' : '你的筹码已用完')
    : result
     ? (result.winners.length > 1 ? result.winners.map(id => table.seats[id].name).join('、') + ' 获得筹码' : table.seats[result.winners[0]].name + '赢得这一手')
-   : this.dealing ? '正在发牌' : table.streetComplete ? (table.street === 3 ? '即将摊牌' : '收拢下注') : active.id === 0 ? '轮到你' : active.name + ' 正在行动';
+   : this.dealing ? '正在发牌' : table.streetComplete ? (table.street === 3 ? '即将摊牌' : '收拢下注') : active.id === 0 ? '轮到你' : seats[active.id].name + ' 正在思考…';
   this.setData({
    player: hero.cards.map(card => ({ ...cardView(card, this.holeDelays[0]), id: this.data.handNumber + '-' + card })), seats,
    board: table.board.map((card, index) => cardView(card, this.boardDelays[index])),
@@ -411,10 +417,10 @@ Page({
    this.wait(() => this.closeStreet(), 610);
   } else if (table.turn > 0) {
    this.wait(() => {
-    if (this.table !== table || table.result || table.turn <= 0) return;
+    if (this.table !== table || table.result || table.turn !== active.id) return;
     const decision = aiDecision(table);
     this.move(decision.action, decision.target);
-   }, 670);
+   }, aiThinkDelayMs());
   }
  }
 });

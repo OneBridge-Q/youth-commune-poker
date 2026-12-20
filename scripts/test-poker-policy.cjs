@@ -213,24 +213,65 @@ console.log('PASS multiple sizes for identical betting options', targets.map(s =
 // Confirm the WeChat page actually sends the selected target through to play().
 const directory = path.resolve(__dirname, '../miniprogram/pages/poker-practice');
 let page;
+const timers = new Set();
+const samples = [0, .5, 1 - Number.EPSILON];
+let decision = { action: 'raise', target: 8 };
 vm.runInNewContext(fs.readFileSync(path.join(directory, 'index.js'), 'utf8'), {
  Page(definition) { page = definition; },
+ Math: Object.assign(Object.create(Math), { random: () => samples.shift() ?? .5 }),
+ setTimeout(callback, delay) {
+  const timer = { callback, delay };
+  timers.add(timer);
+  return timer;
+ },
+ clearTimeout(timer) { timers.delete(timer); },
  require(name) {
-  if (name === './table') return { ...engine, aiDecision: () => ({ action: 'raise', target: 8 }) };
+  if (name === './table') return { ...engine, aiDecision: () => decision };
   return require(path.join(directory, name));
  }
 });
+function runTimer(delay) {
+ assert.equal(timers.size, 1);
+ const timer = page.timer;
+ assert.equal(timer.delay, delay);
+ assert(timers.delete(timer));
+ timer.callback();
+}
 page.table = newHand(2, 1, rng(222));
 page.setData = data => Object.assign(page.data, data);
 page.holeDelays = [0, 0];
 page.boardDelays = [];
-let pending;
-page.wait = callback => { pending = callback; };
 page.render();
-assert.equal(typeof pending, 'function');
-pending();
+assert.equal(page.table.log.length, 0);
+runTimer(3000);
 assert.equal(page.table.seats[1].bet, 8, 'page discarded model sizing');
+assert(page.data.playerTurn && !timers.size);
 console.log('PASS page forwards AI raise target');
+
+// Each AI gets a fresh delay. Changing units must keep the pending action.
+decision = { action: 'call' };
+page.accountId = 'mock';
+page.tables = { 6: { table: newHand(6, 0, rng(223)) }, 2: { table: newHand(2, 0, rng(224)) } };
+page.stats = {};
+page.reviews = [];
+page.openTable(1);
+const firstTimer = page.timer;
+page.toggleUnit();
+assert.equal(page.timer, firstTimer);
+assert.match(page.data.status, /正在思考/);
+runTimer(5000);
+runTimer(7000);
+assert.equal(page.table.turn, 5);
+page.onHide();
+assert.equal(timers.size, 0);
+page.openTable(1);
+page.changeTable({ detail: { value: 0 } });
+assert(page.data.playerTurn && !timers.size);
+page.changeTable({ detail: { value: 1 } });
+runTimer(5000);
+assert.equal(page.table.log.length, 3);
+assert(page.data.playerTurn && !timers.size);
+console.log('PASS fresh 3–7s AI delays, immediate player turn, pause and table switching');
 
 // Model dimensions and every possible starting combo must survive packaging.
 const params = require('../miniprogram/pages/poker-practice/policy-weights');
