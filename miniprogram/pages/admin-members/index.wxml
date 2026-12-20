@@ -16,15 +16,16 @@
 <block wx:else>
  <view class="card">
   <view class="heading">指派门店管理员</view>
-  <view class="muted">输入符合管理范围的Club成员完整昵称。指派前请核对成员编号。</view>
-  <input placeholder="完整昵称" value="{{keyword}}" bindinput="onKeyword" maxlength="32"/>
+  <view class="muted">输入本门店Club成员的完整昵称或成员编号。指派前请核对成员编号。</view>
+  <input placeholder="完整昵称或成员编号" value="{{keyword}}" bindinput="onKeyword" maxlength="32"/>
   <button type="primary" disabled="{{busy}}" bindtap="search">搜索成员</button>
   <view wx:if="{{error}}" class="muted">{{error}}</view>
-  <view wx:if="{{searched&&!busy&&!members.length}}" class="muted">未找到可指派的Club成员。</view>
+  <view wx:if="{{searched&&!busy&&!members.length}}" class="muted">未找到匹配的本门店Club成员，请核对昵称或编号。</view>
  </view>
  <view wx:for="{{members}}" wx:key="id" class="card">
   <view>{{item.nickname}}</view>
   <view wx:if="{{item.memberNo}}" class="muted">成员编号 {{item.memberNo}}</view>
-  <button size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="confirm">指派为管理员</button>
+  <view wx:if="{{item.role==='admin'||item.role==='superadmin'}}" class="muted">{{item.role==='superadmin'?'超级管理员':'已是门店管理员'}}</view>
+  <button wx:else size="mini" disabled="{{busy}}" data-id="{{item.id}}" bindtap="confirm">指派为管理员</button>
  </view>
 </block>
