@@ -1,4 +1,5 @@
 const { newHand, choices, play, advanceStreet, aiAction, streets, TABLE_SIZES, BIG_BLIND, START_STACK } = require('./table');
+const { captureHand, reviewLines, drawReview } = require('./review');
 
 const symbols = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const layouts = {
@@ -11,6 +12,7 @@ const UNIT_KEY = 'pokerPractice:unit';
 const SESSION_KEY = 'pokerPractice:member-session:v1:';
 const SIGNED_OUT = 'redcircle:signed-out';
 const POINTS_PER_BB = 20;
+const REVIEW_LIMIT = 30;
 
 function readLocal(key) {
  try { return wx.getStorageSync(key); } catch (error) { return null; }
@@ -73,7 +75,7 @@ Page({
   this.timer = null;
   this.table = null;
   this.accountId = '';
-  this.setData({ access: 'loading', flights: [], historyOpen: false });
+  this.setData({ access: 'loading', flights: [], historyOpen: false, reviewsOpen: false, exportingReview: false, reviewRows: [] });
   if (readLocal(SIGNED_OUT)) {
    this.setData({ access: 'signedOut' });
    return;
@@ -100,6 +102,8 @@ Page({
    const stored = readLocal(SESSION_KEY + this.accountId);
    this.stats = stored?.stats || {};
    this.tables = stored?.tables || {};
+   this.reviews = Array.isArray(stored?.reviews) ? stored.reviews : [];
+   this.reviewSequence = stored?.reviewSequence || 0;
    const found = TABLE_SIZES.indexOf(stored?.size);
    this.setData({ access: 'ready', unit: readLocal(UNIT_KEY + ':' + this.accountId) === 'points' ? 'points' : 'bb' });
    this.openTable(found < 0 ? 0 : found);
@@ -114,7 +118,7 @@ Page({
   const size = TABLE_SIZES[this.data.tableIndex];
   const { handNumber, wins, losses, ties } = this.data;
   this.tables[size] = { table: this.table, handNumber, wins, losses, ties };
-  saveLocal(SESSION_KEY + this.accountId, { size, tables: this.tables, stats: this.stats });
+  saveLocal(SESSION_KEY + this.accountId, { size, tables: this.tables, stats: this.stats, reviews: this.reviews, reviewSequence: this.reviewSequence });
  },
  openTable(tableIndex) {
   const size = TABLE_SIZES[tableIndex];
@@ -130,9 +134,11 @@ Page({
    stats: statsView(this.stats[size]), totalHands, flights: []
   });
   if (this.table) {
+   if (this.table.result && !this.table.archivedReviewId) this.archiveReview();
    this.saveTable();
    this.render();
   } else this.nextHand();
+  this.refreshReviewRows();
  },
  onShow() { this.checkAccess(); },
  onHide() {
@@ -251,7 +257,59 @@ Page({
    totals[field] = (totals[field] || 0) + value;
   }
   this.stats[size] = totals;
+  this.archiveReview();
   this.setData({ [key]: this.data[key] + 1, stats: statsView(totals), totalHands: this.data.totalHands + 1 });
+ },
+
+ archiveReview() {
+  if (!this.table.result || this.table.archivedReviewId) return;
+  const review = captureHand(this.table, this.data.handNumber);
+  review.id = ++this.reviewSequence;
+  this.table.archivedReviewId = review.id;
+  this.reviews = [review, ...this.reviews].slice(0, REVIEW_LIMIT);
+  this.refreshReviewRows();
+ },
+
+ refreshReviewRows() {
+  const reviewRows = this.reviews.map(review => ({
+   id: review.id, size: review.size, handNumber: review.handNumber,
+   when: new Date(review.completedAt).toLocaleString('zh-CN', { hour12: false }),
+   result: review.heroWon ? '胜' : review.heroSplit ? '平分' : '负'
+  }));
+  const id = this.table?.archivedReviewId;
+  this.setData({ reviewRows, currentReviewId: this.reviews.some(review => review.id === id) ? id : 0 });
+ },
+
+ toggleReviews() { this.setData({ reviewsOpen: !this.data.reviewsOpen }); },
+
+ async exportReview(event) {
+  if (!this.accountId || this.data.exportingReview) return;
+  const id = Number(event.currentTarget.dataset.id);
+  const hand = this.reviews.find(review => review.id === id);
+  if (!hand) return wx.showToast({ title: '这手复盘已不在记录中', icon: 'none' });
+  const request = this.accessRequest;
+  this.setData({ exportingReview: true });
+  try {
+   const canvas = await new Promise((resolve, reject) => {
+    wx.createSelectorQuery().select('#review-canvas').node(result => {
+     if (result?.node) resolve(result.node);
+     else reject(Error('CANVAS_UNAVAILABLE'));
+    }).exec();
+   });
+   if (this.accessRequest !== request) return;
+   const { width, height } = drawReview(canvas, reviewLines(hand, this.data.unit));
+   const file = await new Promise((resolve, reject) => {
+    wx.canvasToTempFilePath({
+     canvas, width, height, destWidth: width, destHeight: height, fileType: 'png',
+     success: result => resolve(result.tempFilePath), fail: reject
+    });
+   });
+   if (this.accessRequest === request) wx.previewImage({ current: file, urls: [file] });
+  } catch (error) {
+   if (this.accessRequest === request) wx.showToast({ title: '长图生成失败，请重试', icon: 'none' });
+  } finally {
+   if (this.accessRequest === request) this.setData({ exportingReview: false });
+  }
  },
 
  closeStreet() {
