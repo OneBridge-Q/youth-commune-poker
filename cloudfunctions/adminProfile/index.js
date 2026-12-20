@@ -4,7 +4,7 @@ cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});
 const db=cloud.database({throwOnNotFound:false});
 const active=m=>m&&(!m.status||m.status==='active')&&m.isTest!==true;
 const admin=m=>active(m)&&['admin','superadmin'].includes(m.role)&&m.storeId;
-const candidate=(m,store)=>active(m)&&m.storeId===store&&(!m.role||m.role==='member');
+const candidate=(m,store)=>active(m)&&m.storeId===store&&(!m.role||['member','admin','superadmin'].includes(m.role));
 
 const MEMBER_PAGE_SIZE=40;
 
@@ -61,10 +61,14 @@ exports.main=async (event={})=>{
 
  if(event.action==='findCandidates'){
   const keyword=typeof event.keyword==='string'?event.keyword.trim():'';
-  if(Array.from(keyword).length<2||keyword.length>32)throw Error('INVALID_SEARCH');
-  const result=await db.collection('members').where({storeId:actor.storeId,nickname:keyword}).limit(30).get();
+  if(!keyword||keyword.length>32)throw Error('INVALID_SEARCH');
+  const command=db.command;
+  const result=await db.collection('members').where(command.and([
+   {storeId:actor.storeId},command.or([{nickname:keyword},{memberNo:keyword}])
+  ])).limit(30).get();
   return {members:result.data.filter(m=>candidate(m,actor.storeId)).map(m=>({
-   id:m._id,nickname:m.nickname,memberNo:m.memberNo||''
+   id:m._id,nickname:m.nickname||'Club成员',memberNo:m.memberNo||'',
+   role:m.role||'member'
   }))};
  }
 
@@ -76,10 +80,11 @@ exports.main=async (event={})=>{
    if(!admin(live)||live.storeId!==actor.storeId)throw Error('FORBIDDEN');
    const target=(await ref(event.memberId).get()).data;
    if(!candidate(target,live.storeId))throw Error('MEMBER_NOT_ELIGIBLE');
+   if(target.role==='admin'||target.role==='superadmin')return {appointed:true,role:target.role};
    await ref(event.memberId).update({data:{
     role:'admin',adminAppointedBy:live._id,adminAppointedAt:new Date()
    }});
-   return {appointed:true};
+   return {appointed:true,role:'admin'};
   });
  }
  throw Error('UNSUPPORTED_ACTION');
