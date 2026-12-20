@@ -19,6 +19,11 @@
  <view wx:elif="{{eventsError}}" class="empty-panel"><text>{{eventsError}}</text><button size="mini" bindtap="loadHome">重试</button></view>
  <view wx:elif="{{!events.length}}" class="empty-panel">下一场活动正在筹备中，发布后会出现在这里。</view>
  <view wx:for="{{events}}" wx:key="id" class="event-card" hover-class="home-pressed" data-id="{{item.id}}" bindtap="openActivity"><image wx:if="{{item.posterSrc}}" src="{{item.posterSrc}}" mode="aspectFill" class="event-cover" data-index="{{index}}" binderror="onCoverError"/><view class="event-content"><view class="product-tag">{{item.category}} · {{item.feeLabel||'免费'}}</view><view class="event-title">{{item.title}}</view><view class="event-meta">{{item.startDate}} · {{item.startTime}}</view><view class="event-meta">{{item.location}}</view><view class="product-action">查看详情与报名 ↗</view></view></view>
+ <navigator class="practice-entry" url="/pages/poker-practice/index" hover-class="home-pressed">
+  <view class="practice-icon" aria-hidden="true">♠</view>
+  <view class="practice-copy"><view class="practice-title">德州练习</view><view class="practice-caption">和 AI 单挑</view></view>
+  <text class="practice-arrow">›</text>
+ </navigator>
  <view class="section-head"><view><view class="eyebrow">FIND YOUR CIRCLE</view><view class="section-title">找到你的兴趣圈</view></view></view>
  <view class="pillar-row"><view wx:for="{{pillars}}" wx:key="*this" data-pillar="{{item}}" bindtap="choosePillar" class="pillar {{selectedPillar===item?'pillar-active':''}}" hover-class="home-pressed">{{item}}</view></view>
  <view class="product-grid"><view wx:for="{{products}}" wx:key="id" class="product-tile" hover-class="home-pressed" data-id="{{item.id}}" bindtap="openProduct"><view class="product-tag">{{item.pillar}} / {{item.tag}}</view><view class="product-name">{{item.name}}</view><view class="product-desc">{{item.description}}</view><view class="product-action">查看相关场次 <text>↗</text></view></view></view>
