@@ -1,0 +1,37 @@
+<template name="playing-card">
+ <view class="playing-card {{card.red?'red':''}}"><text>{{card.rank}}</text><text>{{card.suit}}</text></view>
+</template>
+
+<view class="practice-page">
+ <view class="summary"><text>第 {{handNumber}} 手</text><text>{{wins}} 胜 · {{losses}} 负 · {{ties}} 平</text></view>
+ <view class="table">
+  <view class="seat">AI <text wx:if="{{btn==='AI'}}" class="dealer">庄位</text></view>
+  <view class="cards">
+   <block wx:if="{{opponent.length}}">
+    <block wx:for="{{opponent}}" wx:key="id"><template is="playing-card" data="{{card:item}}"/></block>
+   </block>
+   <block wx:else><view class="playing-card back"></view><view class="playing-card back"></view></block>
+  </view>
+  <view class="pot"><text>{{stage}}</text><text>底池 {{pot}}</text></view>
+  <view class="cards">
+   <block wx:for="{{board}}" wx:key="id"><template is="playing-card" data="{{card:item}}"/></block>
+   <view wx:for="{{emptyBoard}}" wx:key="*this" class="playing-card placeholder"></view>
+  </view>
+  <view class="cards player-cards">
+   <block wx:for="{{player}}" wx:key="id"><template is="playing-card" data="{{card:item}}"/></block>
+  </view>
+  <view class="seat">你 <text wx:if="{{btn==='你'}}" class="dealer">庄位</text></view>
+ </view>
+ <view class="control">
+  <view class="status" aria-live="polite">{{status}}</view>
+  <view wx:if="{{handLabels}}" class="notes">你 / AI · {{handLabels}}</view>
+  <button wx:if="{{finished}}" class="primary next" bindtap="nextHand">下一手</button>
+  <view wx:else class="actions">
+   <button wx:if="{{toCall}}" disabled="{{thinking}}" data-action="fold" bindtap="act">弃牌</button>
+   <button class="primary" disabled="{{thinking}}" data-action="call" bindtap="act">{{toCall?'跟注 '+toCall:'过牌'}}</button>
+   <button disabled="{{thinking||!canRaise}}" data-action="raise" bindtap="act">{{toCall?'加注到 ':'下注 '}}{{raiseTo}}</button>
+  </view>
+ </view>
+ <view wx:if="{{log.length}}" class="history"><view wx:for="{{log}}" wx:key="id">{{item.text}}</view></view>
+ <view class="notes">单挑限注 · 盲注 1 / 2 · 仅用练习筹码</view>
+</view>
