@@ -1,4 +1,5 @@
 'use strict';
+const {createHash}=require('crypto');
 const {findMember,APP_ID}=require('./memberLookup');
 const cloud=require('wx-server-sdk');
 cloud.init({env:cloud.DYNAMIC_CURRENT_ENV});
@@ -16,8 +17,13 @@ exports.main=async function(event){
  if(!actor||!['admin','superadmin'].includes(actor.role)||!actor.storeId||(actor.status&&actor.status!=='active'))throw Error('FORBIDDEN');
  const action=event.action;
  if(action==='list'){
-  const a=await db.collection('activities').where(actor.role==='superadmin'?{}:{storeId:actor.storeId}).limit(100).get();
-  const rows=a.data.map(summary).sort((a,b)=>(b.startDate+b.startTime).localeCompare(a.startDate+a.startTime));
+  const scope=actor.role==='superadmin'?{}:{storeId:actor.storeId};
+  const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+  const activities=db.collection('activities');
+  const upcoming=await activities.where({...scope,startDate:db.command.gte(today)}).orderBy('startDate','asc').limit(100).get();
+  const remaining=100-upcoming.data.length;
+  const recent=remaining?await activities.where({...scope,startDate:db.command.lt(today)}).orderBy('startDate','desc').limit(remaining).get():{data:[]};
+  const rows=upcoming.data.concat(recent.data).map(summary).sort((a,b)=>(b.startDate+b.startTime).localeCompare(a.startDate+a.startTime));
   for(let i=0;i<rows.length;i+=5){
    await Promise.all(rows.slice(i,i+5).map(async item=>{
     const base={activityId:item.id,status:'applied'};
@@ -35,7 +41,7 @@ exports.main=async function(event){
   const item=await getEvent(event.id);if(actor.role!=='superadmin'&&item.storeId!==actor.storeId)throw Error('WRONG_STORE');
   return {activity:summary(item)};
  }
- if(action==='create'||action==='edit'){
+ if(['create','createSeries','edit'].includes(action)){
   const {title,category='其他',description='',location,startDate,startTime,posterFileID='',isTest=false,productId='',feeFen=0,capacity=0}=event;
   if(!Number.isSafeInteger(feeFen)||feeFen<0||feeFen>1000000||!Number.isSafeInteger(capacity)||capacity<0||capacity>1000)throw Error('INVALID_SIGNUP_CONFIG');
   if(typeof productId!=='string'||(productId&&(!Object.prototype.hasOwnProperty.call(PRODUCT_CATEGORY,productId)||PRODUCT_CATEGORY[productId]!==category)))throw Error('INVALID_PRODUCT');
@@ -65,7 +71,31 @@ exports.main=async function(event){
     return {id:current._id,status:current.status};
    });
   }
-  const r=await db.collection('activities').add({data:Object.assign({},fields,{isTest,signupCount:0,status:'draft',storeId:actor.storeId,createdBy:actor._id,createdAt:db.serverDate(),updatedAt:db.serverDate()})});
+  const base={...fields,isTest,signupCount:0,storeId:actor.storeId,createdBy:actor._id,createdAt:db.serverDate(),updatedAt:db.serverDate()};
+  if(action==='createSeries'){
+   const {frequency,repeatUntil}=event;
+   const step=frequency==='daily'?86400000:frequency==='weekly'?7*86400000:0;
+   const end=typeof repeatUntil==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(repeatUntil)?Date.parse(repeatUntil+'T'+startTime+':00+08:00'):NaN;
+   const dateInChina=ms=>new Date(ms+28800000).toISOString().slice(0,10);
+   if(!step||!Number.isFinite(end)||dateInChina(end)!==repeatUntil||end<startsAt.getTime())throw Error('INVALID_REPEAT_RANGE');
+   const count=Math.floor((end-startsAt.getTime())/step)+1;
+   if(count>30)throw Error('INVALID_REPEAT_RANGE');
+   const seriesId='series_'+createHash('sha256').update(JSON.stringify([actor.storeId,fields,isTest,frequency,repeatUntil])).digest('hex').slice(0,32);
+   const firstId=seriesId+'_0';
+   return db.runTransaction(async tx=>{
+    const activities=tx.collection('activities');
+    if((await activities.doc(firstId).get()).data)return {id:firstId,count,status:'published'};
+    if(startsAt.getTime()<Date.now()+600000)throw Error('INVALID_DATE');
+    for(let index=0;index<count;index++){
+     const occurrence=startsAt.getTime()+index*step;
+     await activities.doc(seriesId+'_'+index).set({data:{
+      ...base,seriesId,startDate:dateInChina(occurrence),startsAt:new Date(occurrence),status:'published'
+     }});
+    }
+    return {id:firstId,count,status:'published'};
+   });
+  }
+  const r=await db.collection('activities').add({data:{...base,status:'draft'}});
   return {id:r._id,status:'draft'};
  }
  if(action==='openFeedback'){
