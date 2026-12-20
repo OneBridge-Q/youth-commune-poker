@@ -77,6 +77,7 @@ function newHand(seatCount, dealer, random = Math.random, profileOffset = 0, sta
  });
  const table = {
   dealer, deck, seats, board: [], street: 0, turn: -1,
+  opening: { smallBlind, bigBlind, posts: seats.map(seat => seat.bet) },
   noLimit: true, minRaise: BIG_BLIND, raises: 0, price: BIG_BLIND, pot: seats[smallBlind].bet + seats[bigBlind].bet, streetComplete: false, result: null, log: [],
   preflopEntered: false, heroPreflopActed: false,
   heroStats: { hands: 1, openOpportunities: 0, opens: 0, vpip: 0, pfr: 0, flops: 0, showdowns: 0, showdownWins: 0, showdownSplits: 0 }
@@ -230,7 +231,8 @@ function play(table, action, target) {
  }
  seat.pending = false;
  seat.actedAt = table.price;
- table.log.push({ text: seat.name + ' ' + seat.lastAction, amount: seat.lastAmount });
+ const actionText = seat.lastAction === '全下' ? (raising ? '全下加注到' : '全下跟注') : seat.lastAction;
+ table.log.push({ text: seat.name + ' ' + actionText, amount: seat.lastAmount, paid, pot: table.pot });
  const live = table.seats.filter(item => !item.folded);
  if (live.length === 1) {
   finish(table, live);
@@ -250,7 +252,7 @@ function advanceStreet(table) {
  table.street++;
  if (table.street === 1 && !table.seats[0].folded) table.heroStats.flops = 1;
  table.board.push(...table.deck.splice(0, table.street === 1 ? 3 : 1));
- table.log.push({ text: streets[table.street] });
+ table.log.push({ text: streets[table.street], street: table.street, pot: table.pot });
  table.price = 0;
  table.minRaise = BIG_BLIND;
  table.raises = 0;
