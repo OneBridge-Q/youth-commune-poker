@@ -4,7 +4,26 @@
  </view>
 </template>
 
-<view class="practice-page">
+<view wx:if="{{access!=='ready'}}" class="practice-gate">
+ <view class="gate-title">扑克智力训练</view>
+ <view class="gate-note">AI角色辅助练习竞技策略</view>
+ <view wx:if="{{access==='loading'}}" class="gate-state">正在验证注册状态…</view>
+ <block wx:elif="{{access==='register'}}">
+  <view class="gate-state">注册红圈小程序后即可开始训练。</view>
+  <button class="primary" bindtap="goRegister">去注册</button>
+ </block>
+ <block wx:elif="{{access==='signedOut'}}">
+  <view class="gate-state">请先登录，继续你的训练。</view>
+  <button class="primary" bindtap="goSignIn">去登录</button>
+ </block>
+ <view wx:elif="{{access==='blocked'}}" class="gate-state">当前账号暂时无法开始训练。</view>
+ <block wx:else>
+  <view class="gate-state">暂时无法验证注册状态，请重试。</view>
+  <button class="primary" bindtap="checkAccess">重试</button>
+ </block>
+</view>
+
+<view wx:else class="practice-page">
  <view class="table-header">
   <picker range="{{labels}}" value="{{tableIndex}}" bindchange="changeTable">
    <view class="table-picker">{{labels[tableIndex]}} <text>⌄</text></view>
