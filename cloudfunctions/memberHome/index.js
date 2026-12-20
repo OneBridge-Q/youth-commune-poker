@@ -22,6 +22,14 @@ exports.main = async (event={}) => {
       return {requested:true};
     });
   }
+  if(event.action==='pokerPracticeAccess'){
+    if(!member)return {registered:false};
+    if((member.status&&member.status!=='active')||member.accountClosureRequestedAt){
+      return {registered:true,allowed:false};
+    }
+    return {registered:true,allowed:true,accountId:member._id};
+  }
+
   if(event.action)throw Error('UNSUPPORTED_ACTION');
 
   // 没有会员档案时只返回占位资料，不自动注册或写入数据库。
