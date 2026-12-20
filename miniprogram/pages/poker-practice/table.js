@@ -56,63 +56,115 @@ function bestHand(cards) {
  return best;
 }
 
-function newHand(seatCount, dealer, random = Math.random, profileOffset = 0) {
+function newHand(seatCount, dealer, random = Math.random, profileOffset = 0, stacks = Array(seatCount).fill(START_STACK)) {
  if (!TABLE_SIZES.includes(seatCount) || !Number.isInteger(dealer) || dealer < 0 || dealer >= seatCount) throw Error('Invalid table');
  const deck = allCards.slice();
  for (let i = deck.length - 1; i > 0; i--) {
   const j = Math.floor(random() * (i + 1));
   [deck[i], deck[j]] = [deck[j], deck[i]];
  }
- const smallBlind = seatCount === 2 ? dealer : (dealer + 1) % seatCount;
- const bigBlind = (smallBlind + 1) % seatCount;
- const seats = Array.from({ length: seatCount }, (_, id) => {
-  const bet = id === bigBlind ? 2 : id === smallBlind ? 1 : 0;
+ const funded = stacks.map((stack, id) => stack > 0 ? id : -1).filter(id => id >= 0);
+ if (funded.length < 2 || !funded.includes(dealer) || !funded.includes(0)) throw Error('Table finished');
+ const after = id => funded.find(next => next > id) ?? funded[0];
+ const smallBlind = funded.length === 2 ? dealer : after(dealer);
+ const bigBlind = after(smallBlind);
+ const seats = stacks.map((stack, id) => {
+  const bet = Math.min(stack, id === bigBlind ? BIG_BLIND : id === smallBlind ? 1 : 0);
   const profile = id ? profiles[(id - 1 + profileOffset) % profiles.length] : null;
-  return { id, name: profile ? 'AI ' + id : '你', profile, cards: deck.splice(0, 2), stack: START_STACK - bet, bet,
-   folded: false, pending: true, lastAction: bet ? (bet === 1 ? '小盲' : '大盲') : '', lastAmount: bet };
+  return { id, name: profile ? 'AI ' + id : '你', profile, cards: stack ? deck.splice(0, 2) : [],
+   stack: stack - bet, bet, committed: bet, out: !stack, folded: !stack, pending: stack > bet,
+   lastAction: id === smallBlind ? '小盲' : id === bigBlind ? '大盲' : '', lastAmount: bet };
  });
- return {
-  dealer, deck, seats, board: [], street: 0, turn: (bigBlind + 1) % seatCount,
-  raises: 0, price: BIG_BLIND, pot: 3, streetComplete: false, result: null, log: [],
+ const table = {
+  dealer, deck, seats, board: [], street: 0, turn: -1,
+  raises: 0, price: BIG_BLIND, pot: seats[smallBlind].bet + seats[bigBlind].bet, streetComplete: false, result: null, log: [],
   preflopEntered: false, heroPreflopActed: false,
   heroStats: { hands: 1, openOpportunities: 0, opens: 0, vpip: 0, pfr: 0, flops: 0, showdowns: 0, showdownWins: 0, showdownSplits: 0 }
  };
+ setTurn(table, bigBlind);
+ return table;
 }
 
 function choices(table) {
  if (table.result || table.streetComplete) return null;
  const seat = table.seats[table.turn];
- const toCall = table.price - seat.bet;
- return { toCall, raiseBy: table.street < 2 ? 2 : 4, canRaise: table.raises < 3 };
+ const opponents = table.seats.filter(other => other !== seat && !other.folded && other.stack > 0);
+ const price = opponents.length ? table.price : Math.max(...table.seats.filter(other => !other.folded).map(other => other.bet));
+ const toCall = Math.min(seat.stack, Math.max(0, price - seat.bet));
+ const raiseBy = table.street < 2 ? 2 : 4;
+ return { toCall, raiseBy, canRaise: opponents.some(other => other.stack + other.bet > table.price) && table.raises < 3 && seat.stack >= toCall + raiseBy };
 }
 
-function nextPending(seats, from) {
+function setTurn(table, from) {
+ const seats = table.seats;
+ const able = seats.filter(seat => !seat.folded && seat.stack > 0);
+ const maxLiveBet = Math.max(...seats.filter(seat => !seat.folded).map(seat => seat.bet));
+ const eligible = seat => !seat.folded && seat.stack > 0 &&
+  (able.length === 1 ? seat.bet < maxLiveBet : seat.pending);
+ table.turn = -1;
  for (let offset = 1; offset <= seats.length; offset++) {
-  const index = (from + offset) % seats.length;
-  if (!seats[index].folded && seats[index].pending) return index;
+  const id = (from + offset) % seats.length;
+  if (!eligible(seats[id])) continue;
+  table.turn = id;
+  break;
  }
- return -1;
+ table.streetComplete = table.turn < 0;
 }
 
-function finish(table, winners, showdown, labels = {}) {
- const share = Math.floor(table.pot / winners.length);
- let extra = table.pot % winners.length;
- for (let offset = 1; offset <= table.seats.length; offset++) {
-  const seat = table.seats[(table.dealer + offset) % table.seats.length];
-  if (winners.includes(seat.id)) {
-   seat.stack += share + (extra > 0 ? 1 : 0);
-   extra--;
+function finish(table, live, scores) {
+ const showdown = !!scores;
+ const labels = {};
+ const winners = new Set();
+ const payouts = table.seats.map(() => 0);
+ let heroWon = false;
+ let heroSplit = false;
+ if (showdown) {
+  for (const seat of live) labels[seat.id] = categories[scores[seat.id][0]];
+ }
+ const levels = [...new Set(table.seats.map(seat => seat.committed).filter(Boolean))].sort((a, b) => a - b);
+ let previous = 0;
+ for (const level of levels) {
+  const contributors = table.seats.filter(seat => seat.committed >= level);
+  const portion = level - previous;
+  previous = level;
+  const eligible = live.filter(seat => seat.committed >= level);
+  if (contributors.length === 1 || !eligible.length) {
+   for (const seat of contributors) payouts[seat.id] += portion;
+   continue;
+  }
+  let best = [-1];
+  let paid = eligible;
+  if (showdown) {
+   paid = [];
+   for (const seat of eligible) {
+    const comparison = compare(scores[seat.id], best);
+    if (comparison > 0) {
+     best = scores[seat.id];
+     paid = [seat];
+    } else if (comparison === 0) paid.push(seat);
+   }
+  }
+  paid.sort((a, b) => ((a.id - table.dealer - 1 + table.seats.length) % table.seats.length) -
+   ((b.id - table.dealer - 1 + table.seats.length) % table.seats.length));
+  const pot = portion * contributors.length;
+  paid.forEach((seat, index) => {
+   payouts[seat.id] += Math.floor(pot / paid.length) + (index < pot % paid.length ? 1 : 0);
+   winners.add(seat.id);
+  });
+  if (paid.some(seat => seat.id === 0)) {
+   if (paid.length === 1) heroWon = true;
+   else heroSplit = true;
   }
  }
+ table.seats.forEach(seat => { seat.stack += payouts[seat.id]; });
+ if (!winners.size) for (const seat of live) winners.add(seat.id);
  const stats = table.heroStats;
  if (showdown && !table.seats[0].folded) {
   stats.showdowns = 1;
-  if (winners.includes(0)) {
-   if (winners.length === 1) stats.showdownWins = 1;
-   else stats.showdownSplits = 1;
-  }
+  stats.showdownWins = Number(heroWon);
+  stats.showdownSplits = Number(!heroWon && heroSplit);
  }
- table.result = { winners, showdown, labels };
+ table.result = { winners: [...winners], showdown, labels, payouts, heroWon, heroSplit };
  table.turn = -1;
 }
 
@@ -144,10 +196,12 @@ function play(table, action) {
   seat.lastAmount = 0;
  } else {
   seat.bet += paid;
+  seat.committed += paid;
   seat.stack -= paid;
   table.pot += paid;
   seat.lastAction = raising ? (table.price ? '加注到' : '下注') : toCall ? '跟注' : '过牌';
   seat.lastAmount = raising ? seat.bet : toCall;
+  if (!seat.stack) seat.lastAction = '全下';
   if (raising) {
    table.price = seat.bet;
    table.raises++;
@@ -158,32 +212,18 @@ function play(table, action) {
  table.log.push({ text: seat.name + ' ' + seat.lastAction, amount: seat.lastAmount });
  const live = table.seats.filter(item => !item.folded);
  if (live.length === 1) {
-  finish(table, [live[0].id], false);
+  finish(table, live);
   return;
  }
- table.turn = nextPending(table.seats, seat.id);
- table.streetComplete = table.turn < 0;
+ setTurn(table, seat.id);
 }
 
 function advanceStreet(table) {
  if (!table.streetComplete || table.result) return;
  if (table.street === 3) {
   const live = table.seats.filter(seat => !seat.folded);
-  const labels = {};
-  let best = [-1];
-  let winners = [];
-  for (const seat of live) {
-   const score = bestHand(table.board.concat(seat.cards));
-   labels[seat.id] = categories[score[0]];
-   const outcome = compare(score, best);
-   if (outcome > 0) {
-    best = score;
-    winners = [seat.id];
-   } else if (outcome === 0) {
-    winners.push(seat.id);
-   }
-  }
-  finish(table, winners, true, labels);
+  const scores = Object.fromEntries(live.map(seat => [seat.id, bestHand(table.board.concat(seat.cards))]));
+  finish(table, live, scores);
   return;
  }
  table.street++;
@@ -195,11 +235,11 @@ function advanceStreet(table) {
  table.streetComplete = false;
  for (const seat of table.seats) {
   seat.bet = 0;
-  seat.pending = !seat.folded;
-  if (!seat.folded) seat.lastAction = '';
+  seat.pending = !seat.folded && seat.stack > 0;
+  if (!seat.folded && seat.stack) seat.lastAction = '';
   seat.lastAmount = 0;
  }
- table.turn = nextPending(table.seats, table.dealer);
+ setTurn(table, table.dealer);
 }
 
 function preflopStrength(cards) {
