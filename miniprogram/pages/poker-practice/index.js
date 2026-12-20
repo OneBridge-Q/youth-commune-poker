@@ -79,7 +79,7 @@ Page({
   if (this.changingTable || (this.table && !this.table.result)) return;
   const handNumber = this.data.handNumber + 1;
   const size = TABLE_SIZES[this.data.tableIndex];
-  this.table = newHand(size, (handNumber - 1) % size);
+  this.table = newHand(size, (handNumber - 1) % size, Math.random, size === 2 ? (handNumber - 1) % 5 : 0);
   const flights = [];
   this.holeDelays = new Array(size);
   for (let card = 0; card < 2; card++) {
@@ -176,7 +176,7 @@ Page({
    const [x, y] = layouts[size][seat.id];
    const [betX, betY] = betPosition(seat.id, size);
    return {
-    id: seat.id, key: this.data.handNumber + '-' + seat.id, name: seat.name, stack: seat.stack, bet: this.sweeping ? 0 : seat.bet,
+    id: seat.id, key: this.data.handNumber + '-' + seat.id, name: seat.profile?.name || seat.name, stack: seat.stack, bet: this.sweeping ? 0 : seat.bet,
     style: 'left:' + x + '%;top:' + y + '%', betStyle: 'left:' + betX + '%;top:' + betY + '%',
     dealStyle: 'animation-delay:' + this.holeDelays[seat.id] + 'ms',
     dealer: seat.id === table.dealer, active: !this.dealing && seat.id === table.turn, folded: seat.folded,
@@ -186,7 +186,7 @@ Page({
    };
   });
   const status = result
-   ? (result.winners.length > 1 ? result.winners.map(id => seats[id].name).join('、') + ' 平分底池' : seats[result.winners[0]].name + '赢得这一手')
+   ? (result.winners.length > 1 ? result.winners.map(id => table.seats[id].name).join('、') + ' 平分底池' : table.seats[result.winners[0]].name + '赢得这一手')
    : this.dealing ? '正在发牌' : table.streetComplete ? (table.street === 3 ? '即将摊牌' : '收拢下注') : active.id === 0 ? '轮到你' : active.name + ' 正在行动';
   this.setData({
    player: hero.cards.map(card => ({ ...cardView(card, this.holeDelays[0]), id: this.data.handNumber + '-' + card })), seats,
