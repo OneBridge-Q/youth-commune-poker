@@ -1,4 +1,4 @@
-const { newHand, choices, play, advanceStreet, aiAction, streets, TABLE_SIZES } = require('./table');
+const { newHand, choices, play, advanceStreet, aiAction, streets, TABLE_SIZES, BIG_BLIND, START_STACK } = require('./table');
 
 const symbols = { s: '♠', h: '♥', d: '♦', c: '♣' };
 const layouts = {
@@ -7,6 +7,44 @@ const layouts = {
  9: [[50, 84], [18, 75], [12, 55], [12, 32], [29, 13], [71, 13], [88, 32], [88, 55], [82, 75]]
 };
 const deckPosition = [50, 32];
+const UNIT_KEY = 'pokerPractice:unit';
+const STATS_KEY = 'pokerPractice:stats:v1';
+const POINTS_PER_BB = 20;
+
+function readLocal(key) {
+ try { return wx.getStorageSync(key); } catch (error) { return null; }
+}
+
+function saveLocal(key, value) {
+ try { wx.setStorageSync(key, value); } catch (error) { /* Keep this session usable if storage is full. */ }
+}
+
+function amount(value, unit) {
+ const bb = value / BIG_BLIND;
+ return unit === 'points' ? bb * POINTS_PER_BB + '分' : bb + 'BB';
+}
+
+function statsView(stats = {}) {
+ const {
+  hands = 0, openOpportunities = 0, opens = 0, vpip = 0, pfr = 0, flops = 0,
+  showdowns = 0, showdownWins = 0, showdownSplits = 0
+ } = stats;
+ const row = (label, total, count, base) => ({
+  label, rate: count ? (100 * total / count).toFixed(1) + '%' : '—',
+  detail: total + ' / ' + count + ' ' + base
+ });
+ return {
+  hands, showdownSplits,
+  rows: [
+   row('开池率 · RFI', opens, openOpportunities, '次机会'),
+   row('翻前加注率 · PFR', pfr, hands, '手'),
+   row('自愿入池率 · VPIP', vpip, hands, '手'),
+   row('摊牌胜率 · W$SD', showdownWins, showdowns, '次摊牌'),
+   row('摊牌率 · WTSD', showdowns, flops, '次看翻牌')
+  ]
+ };
+}
+
 
 function cardView(card, delay = 0) {
  return { id: card, rank: card[0] === 'T' ? '10' : card[0], suit: symbols[card[1]], red: 'hd'.includes(card[1]), delay };
@@ -26,8 +64,13 @@ function flight(id, from, to, delay = 0) {
 }
 
 Page({
- data: { labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false },
- onLoad() { this.nextHand(); },
+ data: { labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb' },
+ onLoad() {
+  const stored = readLocal(STATS_KEY);
+  this.stats = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  this.setData({ unit: readLocal(UNIT_KEY) === 'points' ? 'points' : 'bb' });
+  this.nextHand();
+ },
  onShow() {
   if (this.table && !this.timer) this.render();
  },
@@ -92,7 +135,7 @@ Page({
    }
   }
   this.boardDelays = [];
-  this.setData({ handNumber, flights });
+  this.setData({ handNumber, flights, stats: statsView(this.stats[size]) });
   this.dealFor(flights.length * 54 + 280);
  },
 
@@ -127,9 +170,17 @@ Page({
 
  recordResult() {
   const result = this.table.result;
-  if (!result) return;
+  if (!result || this.scoredTable === this.table) return;
+  this.scoredTable = this.table;
   const key = !result.winners.includes(0) ? 'losses' : result.winners.length > 1 ? 'ties' : 'wins';
-  this.setData({ [key]: this.data[key] + 1 });
+  const size = this.table.seats.length;
+  const totals = this.stats[size] || {};
+  for (const [field, value] of Object.entries(this.table.heroStats)) {
+   totals[field] = (totals[field] || 0) + value;
+  }
+  this.stats[size] = totals;
+  saveLocal(STATS_KEY, this.stats);
+  this.setData({ [key]: this.data[key] + 1, stats: statsView(totals) });
  },
 
  closeStreet() {
@@ -164,24 +215,33 @@ Page({
  },
 
  toggleHistory() { this.setData({ historyOpen: !this.data.historyOpen }); },
+ toggleUnit() {
+  const unit = this.data.unit === 'bb' ? 'points' : 'bb';
+  saveLocal(UNIT_KEY, unit);
+  this.setData({ unit });
+  this.render(true);
+ },
 
- render() {
+
+ render(keepTimer = false) {
   const table = this.table;
   const { result } = table;
   const options = choices(table);
   const active = table.seats[table.turn];
   const hero = table.seats[0];
   const size = table.seats.length;
+  const format = value => amount(value, this.data.unit);
+  const actionLabel = (action, value) => value ? action + ' ' + format(value) : action;
   const seats = table.seats.map(seat => {
    const [x, y] = layouts[size][seat.id];
    const [betX, betY] = betPosition(seat.id, size);
    return {
-    id: seat.id, key: this.data.handNumber + '-' + seat.id, name: seat.profile?.name || seat.name, stack: seat.stack, bet: this.sweeping ? 0 : seat.bet,
+    id: seat.id, key: this.data.handNumber + '-' + seat.id, name: seat.profile?.name || seat.name, stack: format(seat.stack), bet: this.sweeping || !seat.bet ? '' : format(seat.bet),
     style: 'left:' + x + '%;top:' + y + '%', betStyle: 'left:' + betX + '%;top:' + betY + '%',
     dealStyle: 'animation-delay:' + this.holeDelays[seat.id] + 'ms',
     dealer: seat.id === table.dealer, active: !this.dealing && seat.id === table.turn, folded: seat.folded,
-    lastAction: seat.lastAction, label: result?.labels[seat.id] || '',
-    effective: seat.id && !hero.folded && !seat.folded && !result ? Math.min(hero.stack, seat.stack) : null,
+    lastAction: actionLabel(seat.lastAction, seat.lastAmount), label: result?.labels[seat.id] || '',
+    effective: seat.id && !hero.folded && !seat.folded && !result ? format(Math.min(hero.stack, seat.stack)) : null,
     revealed: result?.showdown && seat.id && !seat.folded ? seat.cards.map(card => cardView(card)) : []
    };
   });
@@ -192,12 +252,12 @@ Page({
    player: hero.cards.map(card => ({ ...cardView(card, this.holeDelays[0]), id: this.data.handNumber + '-' + card })), seats,
    board: table.board.map((card, index) => cardView(card, this.boardDelays[index])),
    emptyBoard: Array.from({ length: 5 - table.board.length }, (_, i) => i),
-   stage: streets[table.street], pot: table.pot, finished: !!result, playerTurn: !this.dealing && !!options && table.turn === 0, status,
-   log: table.log.slice(-12).map((text, index) => ({ id: Math.max(0, table.log.length - 12) + index, text })),
-   toCall: options?.toCall || 0, canRaise: !!options?.canRaise,
-   raiseTo: options ? table.price + options.raiseBy : 0
+   stage: streets[table.street], pot: format(table.pot), startingStack: format(START_STACK), blinds: format(1) + ' / ' + format(BIG_BLIND), finished: !!result, playerTurn: !this.dealing && !!options && table.turn === 0, status,
+   log: table.log.slice(-12).map((entry, index) => ({ id: Math.max(0, table.log.length - 12) + index, text: actionLabel(entry.text, entry.amount) })),
+   toCall: options?.toCall ? format(options.toCall) : '', canRaise: !!options?.canRaise,
+   raiseTo: options ? format(table.price + options.raiseBy) : ''
   });
-  if (this.changingTable || this.dealing || this.sweeping || result) return;
+  if (keepTimer || this.changingTable || this.dealing || this.sweeping || result) return;
   if (table.streetComplete) {
    this.wait(() => this.closeStreet(), 610);
   } else if (table.turn > 0) {
