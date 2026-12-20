@@ -129,7 +129,7 @@
  <canvas type="2d" id="review-canvas" class="review-canvas" aria-hidden="true"></canvas>
  <view class="stats-panel" wx:if="{{stats}}">
   <view class="stats-heading"><text>我的练习数据</text><text class="stats-sample">{{labels[tableIndex]}} · {{stats.hands}} 手</text></view>
-  <view class="stats-total">累计练习 <text>{{totalHands}}</text> 手</view>
+  <view class="stats-total">累计练习 <text>{{totalHands}}</text> 手 · 本地{{modelVersion}}</view>
   <view class="stats-grid">
    <view wx:for="{{stats.rows}}" wx:key="label" class="metric">
     <view class="metric-label">{{item.label}}</view>

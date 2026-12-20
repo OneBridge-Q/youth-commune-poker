@@ -1,3 +1,4 @@
+const { decide, VERSION } = require('./policy');
 const ranks = '23456789TJQKA';
 const suits = 'shdc';
 const categories = ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺'];
@@ -5,13 +6,7 @@ const streets = ['翻前', '翻牌', '转牌', '河牌'];
 const BIG_BLIND = 2;
 const START_STACK = 100 * BIG_BLIND;
 const TABLE_SIZES = [2, 6, 9];
-const profiles = [
- { name: '谨慎型', open: .68, call: .12, value: .76, bluff: .02, aggression: .34 },
- { name: '爱跟注', open: .37, call: -.18, value: .78, bluff: .015, aggression: .30 },
- { name: '均衡型', open: .54, call: .025, value: .62, bluff: .12, aggression: .66 },
- { name: '狂攻型', open: .29, call: -.08, value: .43, bluff: .42, aggression: .91 },
- { name: '松凶型', open: .44, call: .005, value: .52, bluff: .24, aggression: .80 }
-];
+const profiles = ['谨慎型','爱跟注','均衡型','狂攻型','松凶型'].map(name => ({name}));
 const allCards = [...ranks].flatMap(rank => [...suits].map(suit => rank + suit));
 
 function compare(a, b) {
@@ -76,7 +71,7 @@ function newHand(seatCount, dealer, random = Math.random, profileOffset = 0, sta
    lastAction: id === smallBlind ? '小盲' : id === bigBlind ? '大盲' : '', lastAmount: bet };
  });
  const table = {
-  dealer, deck, seats, board: [], street: 0, turn: -1,
+  dealer, deck, seats, profileOffset, board: [], street: 0, turn: -1,
   opening: { smallBlind, bigBlind, posts: seats.map(seat => seat.bet) },
   noLimit: true, minRaise: BIG_BLIND, raises: 0, price: BIG_BLIND, pot: seats[smallBlind].bet + seats[bigBlind].bet, streetComplete: false, result: null, log: [],
   preflopEntered: false, heroPreflopActed: false,
@@ -232,7 +227,7 @@ function play(table, action, target) {
  seat.pending = false;
  seat.actedAt = table.price;
  const actionText = seat.lastAction === '全下' ? (raising ? '全下加注到' : '全下跟注') : seat.lastAction;
- table.log.push({ text: seat.name + ' ' + actionText, amount: seat.lastAmount, paid, pot: table.pot });
+ table.log.push({ actor: seat.id, action, text: seat.name + ' ' + actionText, amount: seat.lastAmount, paid, pot: table.pot });
  const live = table.seats.filter(item => !item.folded);
  if (live.length === 1) {
   finish(table, live);
@@ -267,73 +262,24 @@ function advanceStreet(table) {
  setTurn(table, table.dealer);
 }
 
-function preflopStrength(cards) {
- const [first, second] = cards;
- const high = Math.max(ranks.indexOf(first[0]), ranks.indexOf(second[0]));
- const low = Math.min(ranks.indexOf(first[0]), ranks.indexOf(second[0]));
- if (high === low) return .59 + high * .032;
- const suited = first[1] === second[1] ? .085 : 0;
- const connected = high - low <= 2 ? .07 : 0;
- return .14 + high * .034 + low * .022 + suited + connected;
+function aiDecision(table, random = Math.random) {
+ const options = choices(table);
+ if (!options) throw Error('No active decision');
+ const actor = table.seats[table.turn];
+ const rivals = table.seats.filter(s => !s.folded && s.id !== actor.id)
+  .map(({ id, name, bet, stack, pending, committed }) => ({id, name, bet, stack, pending, committed}));
+ const cap = actor.committed + options.toCall;
+ const excess = table.seats.reduce((sum,s) => sum + Math.max(0,s.committed-cap),0);
+ const seat = { bet: actor.bet, stack: actor.stack, profile: actor.profile };
+ const contributions = table.seats.map(s => Math.min(cap, s === actor ? cap : s.committed));
+ return decide({ cards: actor.cards, board: table.board, street: table.street,
+  rivals, seat, contributions, log: table.log, price: table.price, pot: table.pot - excess }, options, random);
 }
 
-function estimatedEquity(cards, board, opponents, random) {
- const visible = new Set(cards.concat(board));
- const unseen = allCards.filter(card => !visible.has(card));
- const missing = 5 - board.length;
- const sampleSize = 32;
- let share = 0;
- for (let sample = 0; sample < sampleSize; sample++) {
-  const pool = unseen.slice();
-  const needed = missing + opponents * 2;
-  for (let i = 0; i < needed; i++) {
-   const j = i + Math.floor(random() * (pool.length - i));
-   [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const runout = board.concat(pool.slice(0, missing));
-  const ownRank = bestHand(cards.concat(runout));
-  let ties = 1;
-  for (let i = missing; i < needed; i += 2) {
-   const comparison = compare(ownRank, bestHand(runout.concat(pool[i], pool[i + 1])));
-   if (comparison < 0) {
-    ties = 0;
-    break;
-   }
-   if (comparison === 0) ties++;
-  }
-  if (ties) share += 1 / ties;
- }
- return share / sampleSize;
-}
-
+// Keep the action-only interface for older consumers. The UI also needs the target.
 function aiAction(table, random = Math.random) {
- const { toCall, canRaise } = choices(table);
- const { cards, profile } = table.seats[table.turn];
- const opponents = table.seats.filter(seat => !seat.folded).length - 1;
- const roll = random();
- const price = toCall / (table.pot + toCall);
- const actingAfter = table.seats.filter(seat => seat.id !== table.turn && !seat.folded && seat.pending).length;
- const positionPenalty = Math.min(.12, actingAfter * .02);
- const pressure = table.raises * .04;
-
- if (table.street === 0) {
-  const strength = preflopStrength(cards);
-  const threshold = profile.open + positionPenalty;
-  if (canRaise && strength > threshold + pressure && roll < profile.aggression) return 'raise';
-  if (canRaise && strength > .28 && roll < profile.bluff / (1 + opponents * .35 + table.raises)) return 'raise';
-  if (toCall && strength < threshold - .15 + profile.call + price * .28 + pressure) return 'fold';
-  return 'call';
- }
-
- const equity = estimatedEquity(cards, table.board, opponents, random);
- const fairShare = 1 / (1 + opponents);
- const margin = equity - fairShare;
- const valueMargin = (profile.value - .5) * .55 + pressure + positionPenalty * .5;
- if (canRaise && margin > valueMargin && equity > price && roll < profile.aggression) return 'raise';
- const bluffRate = profile.bluff / (1 + (opponents - 1) * .65 + table.raises * 1.3);
- if (canRaise && margin <= valueMargin && roll < bluffRate && (!toCall || profile.aggression > .75)) return 'raise';
- if (toCall && equity < Math.max(.025, price + profile.call * .48 + pressure + positionPenalty * .22)) return 'fold';
- return 'call';
+ return aiDecision(table, random).action;
 }
 
-module.exports = { newHand, choices, play, advanceStreet, aiAction, bestHand, streets, TABLE_SIZES, BIG_BLIND, START_STACK };
+module.exports = { newHand, choices, play, advanceStreet, aiDecision, aiAction, bestHand, streets,
+ TABLE_SIZES, BIG_BLIND, START_STACK, VERSION };

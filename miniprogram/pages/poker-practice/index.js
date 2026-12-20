@@ -1,4 +1,4 @@
-const { newHand, choices, play, advanceStreet, aiAction, streets, TABLE_SIZES, BIG_BLIND, START_STACK } = require('./table');
+const { newHand, choices, play, advanceStreet, aiDecision, VERSION, streets, TABLE_SIZES, BIG_BLIND, START_STACK } = require('./table');
 const { captureHand, reviewCards, reviewLines, drawReview } = require('./review');
 
 const symbols = { s: '♠', h: '♥', d: '♦', c: '♣' };
@@ -67,7 +67,7 @@ function flight(id, from, to, delay = 0) {
 }
 
 Page({
- data: { labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb', access: 'loading' },
+ data: { modelVersion: VERSION, labels: ['双人桌', '6 人桌', '9 人桌'], tableIndex: 0, handNumber: 0, wins: 0, losses: 0, ties: 0, flights: [], historyOpen: false, unit: 'bb', access: 'loading' },
  async checkAccess() {
   const request = (this.accessRequest || 0) + 1;
   this.accessRequest = request;
@@ -189,7 +189,9 @@ Page({
   const stacks = previous?.seats.map(seat => seat.stack);
   let dealer = previous ? (previous.dealer + 1) % size : 0;
   while (stacks && !stacks[dealer]) dealer = (dealer + 1) % size;
-  this.table = newHand(size, dealer, Math.random, size === 2 ? (handNumber - 1) % 5 : 0, stacks);
+  // Preserve opponent identities until the player starts a fresh match.
+  const offset = previous?.profileOffset ?? (previous ? (size === 2 ? (handNumber - 2) % 5 : 0) : Math.floor(Math.random()*5));
+  this.table = newHand(size, dealer, Math.random, offset, stacks);
   const flights = [];
   this.holeDelays = new Array(size);
   for (let card = 0; card < 2; card++) {
@@ -408,7 +410,11 @@ Page({
   if (table.streetComplete) {
    this.wait(() => this.closeStreet(), 610);
   } else if (table.turn > 0) {
-   this.wait(() => this.move(aiAction(table)), 670);
+   this.wait(() => {
+    if (this.table !== table || table.result || table.turn <= 0) return;
+    const decision = aiDecision(table);
+    this.move(decision.action, decision.target);
+   }, 670);
   }
  }
 });
