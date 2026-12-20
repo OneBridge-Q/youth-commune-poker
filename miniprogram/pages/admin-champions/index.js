@@ -35,7 +35,9 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
  },
  openBatchPosters(){
   const activity=this.data.activities[this.data.activityIndex];
-  if(!activity||this.data.busy||this.data.placementError)return;
+  // The batch endpoint independently revalidates permissions and each slot.
+  // A failed list call must not prevent access to its diagnostics.
+  if(!activity||this.data.busy||typeof activity.id!=='string'||!activity.id.trim())return;
   wx.navigateTo({url:'/pages/admin-sng-posters/index?activityId='+encodeURIComponent(activity.id)});
  },
  choosePlace(e){this.setData({placeIndex:Number(e.detail.value)});},

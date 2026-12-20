@@ -18,9 +18,9 @@
 </view>
 <view wx:if="{{activityIndex>=0}}" class="card">
  <view class="heading">本场已发放奖杯</view>
- <button bindtap="openBatchPosters" disabled="{{busy||placementError||!placements.length}}" style="margin-top:16rpx">批量生成冠亚军海报</button>
+ <button bindtap="openBatchPosters" disabled="{{busy}}" style="margin-top:16rpx">批量生成冠亚军海报</button>
  <view class="muted">仅生成已认证、已授权的独立海报；不发放奖杯，不结算积分。</view>
- <view wx:if="{{placementError}}" class="muted" bindtap="refreshPlacements">赛果加载失败，点击重试</view>
+ <view wx:if="{{placementError}}" class="muted" bindtap="refreshPlacements">赛果列表加载失败，点击重试；也可进入海报页独立核验</view>
  <view wx:for="{{placements}}" wx:key="id" class="row">
   <text>{{item.placementLabel||item.trophy}} · {{item.memberName}}</text>
   <button size="mini" data-id="{{item.id}}" data-decision="voided" bindtap="review">撤销</button>

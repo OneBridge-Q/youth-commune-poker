@@ -7,7 +7,7 @@ function dateLabel(value){
  return value&&Number.isFinite(time)?new Date(time+28800000).toISOString().slice(0,10):'';
 }
 const valid=s=>typeof s==='string'&&s.trim().length>0&&s.length<=120;
-exports.main=async(event={})=>{
+async function handle(event){
  const {OPENID:openid,APPID}=cloud.getWXContext();if(APPID&&APPID!==APP_ID)throw Error('APP_ID_MISMATCH');if(!openid)throw Error('UNAUTHENTICATED');
  const actor=await findMember(db,openid);
  if(!actor)throw Error('MEMBER_NOT_FOUND');
@@ -104,4 +104,21 @@ exports.main=async(event={})=>{
   return {id:event.id,status:event.decision,certificateId:event.decision==='verified'?certificateId:r.certificateId||null};
  }
  throw Error('UNSUPPORTED_ACTION');
+}
+
+// Stable, non-sensitive error codes for the poster client only. Other actions
+// retain their original rejection contract; authorization is never bypassed.
+const posterErrors=new Set(['APP_ID_MISMATCH','UNAUTHENTICATED','MEMBER_NOT_FOUND',
+ 'IDENTITY_BLOCKED','REGISTRATION_INCOMPLETE','IDENTITY_MEMBER_MISSING','DUPLICATE_LEGACY_IDENTITY',
+ 'FORBIDDEN','WRONG_STORE','INVALID_INPUT','ACTIVITY_NOT_FOUND','ACTIVITY_NOT_ELIGIBLE',
+ 'ACTIVITY_READ_FAILED','ACTOR_READ_FAILED']);
+exports.main=async(event={})=>{
+ if(event.action!=='posterBatch')return handle(event);
+ try{return await handle(event);}
+ catch(e){
+  const errorCode=posterErrors.has(e?.message)?e.message:'POSTER_BATCH_FAILED';
+  // Do not expose member IDs, avatar URLs or SDK exception text to the client.
+  console.warn('[championAdmin:posterBatch]',errorCode);
+  return {errorCode};
+ }
 };

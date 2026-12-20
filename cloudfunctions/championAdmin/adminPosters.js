@@ -15,7 +15,7 @@ async function readBatch(db,actor,activityId){
  if(!actor||!['admin','superadmin'].includes(actor.role)||
     (actor.status&&actor.status!=='active')||actor.isTest===true||actor.accountClosureRequestedAt)throw Error('FORBIDDEN');
  if(!validId(activityId))throw Error('INVALID_INPUT');
- const activity=await get(db,'activities',activityId);
+ const activity=await get(db,'activities',activityId).catch(()=>{throw Error('ACTIVITY_READ_FAILED');});
  if(!activity||activity._id!==activityId||!activity.storeId)throw Error('ACTIVITY_NOT_FOUND');
  if(actor.role!=='superadmin'&&actor.storeId!==activity.storeId)throw Error('WRONG_STORE');
  const begins=new Date(activity.startsAt||activity.startDate+'T'+activity.startTime+':00+08:00').getTime();
@@ -29,7 +29,11 @@ async function readBatch(db,actor,activityId){
      links.some(other=>other.key!==key&&(other.link.awardId===link.awardId||other.link.memberId===link.memberId))){
    skip('INVALID_PLACEMENT');continue;
   }
-  const award=await get(db,'champion_awards',link.awardId);
+  // A dangling document or a failed read is local to this slot. Never return
+  // unchecked data; continue checking the other independent placements.
+  let award;
+  try{award=await get(db,'champion_awards',link.awardId);}
+  catch(e){skip('AWARD_READ_FAILED');continue;}
   if(!officialAward(award)||award._id!==link.awardId||award.memberId!==link.memberId||
      award.activityId!==activityId||award.storeId!==activity.storeId||award.place!==place||
      (award.coChampion===true)!==coChampion||(award.coRunnerUp===true)!==coRunnerUp){
@@ -38,7 +42,9 @@ async function readBatch(db,actor,activityId){
   // Historical reconstruction is intentionally not accepted for administrator exports.
   // Never substitute a current balance, zero, or an estimated score for a missing snapshot.
   if(!validScores(award.posterScores)){skip('MISSING_SNAPSHOT');continue;}
-  const member=await get(db,'members',link.memberId);
+  let member;
+  try{member=await get(db,'members',link.memberId);}
+  catch(e){skip('MEMBER_READ_FAILED');continue;}
   const details=profile(member);
   if(!member||member._id!==link.memberId||member.storeId!==activity.storeId||!details){
    skip('PROFILE_UNAVAILABLE');continue;
@@ -53,6 +59,9 @@ async function readBatch(db,actor,activityId){
 async function adminPosterBatch(db,actor,activityId){
  if(!actor||!validId(actor._id)||!validId(activityId))throw Error('INVALID_INPUT');
  // Recheck the caller's role and all linked documents within one read-only transaction.
- return db.runTransaction(async tx=>readBatch(tx,await get(tx,'members',actor._id),activityId));
+ return db.runTransaction(async tx=>{
+  const liveActor=await get(tx,'members',actor._id).catch(()=>{throw Error('ACTOR_READ_FAILED');});
+  return readBatch(tx,liveActor,activityId);
+ });
 }
 module.exports={adminPosterBatch};

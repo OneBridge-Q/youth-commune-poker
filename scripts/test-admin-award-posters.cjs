@@ -32,12 +32,15 @@ function fixtures(){
   firstPlacement:{awardId:'first',memberId:'a'},coChampionPlacement:{awardId:'co',memberId:'b'},secondPlacement:{awardId:'second',memberId:'c'},coRunnerUpPlacement:{awardId:'coSecond',memberId:'d'}}},
   champion_awards:awards,member_identities:{},hand_records:{hand:{memberId:'a',status:'verified',category:'flush'}}};
 }
-let data=fixtures(),writes=[],openid='admin',appid='wxf108b994bb81e185';
+let data=fixtures(),writes=[],openid='admin',appid='wxf108b994bb81e185',failedReads=new Set(),failTransaction=false;
 const db={
  collection(name){
   return {
    doc(id){
-    return {get:async()=>({data:data[name]?.[id]?{_id:id,...clone(data[name][id])}:undefined}),
+    return {get:async()=>{
+     if(failedReads.has(name+'/'+id))throw Error('SDK read error: sensitive member data must not leak');
+     return {data:data[name]?.[id]?{_id:id,...clone(data[name][id])}:undefined};
+    },
      update:async({data:change})=>{
       assert.deepEqual(Object.keys(change),['adminPosterConsent'],'only consent metadata is writable in these tests');
       assert.equal(name,'champion_awards');
@@ -48,7 +51,7 @@ const db={
     Object.entries(filter).every(([k,v])=>data[name][id][k]===v)).map(id=>({_id:id,...clone(data[name][id])}))})})};}
   };
  },
- runTransaction:async work=>work(db)
+ runTransaction:async work=>{if(failTransaction)throw Error('SDK transaction failed');return work(db);}
 };
 const actor=id=>({_id:id,...data.members[id]});
 const batch=(id='admin',activity='event')=>adminPosterBatch(db,actor(id),activity);
@@ -68,13 +71,13 @@ async function serverTests(){
  }finally{Module._load=oldLoad;}
  for(const [id,m] of Object.entries(data.members))m._openid=id;
  const posterRequest={action:'posterBatch',activityId:'event'};
- openid='';await assert.rejects(adminMain(posterRequest),/UNAUTHENTICATED/);
- openid='admin';appid='wrong';await assert.rejects(adminMain(posterRequest),/APP_ID_MISMATCH/);
+ openid='';assert.deepEqual(await adminMain(posterRequest),{errorCode:'UNAUTHENTICATED'});
+ openid='admin';appid='wrong';assert.deepEqual(await adminMain(posterRequest),{errorCode:'APP_ID_MISMATCH'});
  await assert.rejects(momentMain({type:'champion',id:'first'}),/APP_ID_MISMATCH/);
  appid='wxf108b994bb81e185';
- openid='ordinary';await assert.rejects(adminMain({...posterRequest,role:'superadmin',memberId:'root'}),/FORBIDDEN/);
- openid='outsider';await assert.rejects(adminMain(posterRequest),/WRONG_STORE/);
- openid='disabled';await assert.rejects(adminMain(posterRequest),/FORBIDDEN/);
+ openid='ordinary';assert.deepEqual(await adminMain({...posterRequest,role:'superadmin',memberId:'root'}),{errorCode:'FORBIDDEN'});
+ openid='outsider';assert.deepEqual(await adminMain(posterRequest),{errorCode:'WRONG_STORE'});
+ openid='disabled';assert.deepEqual(await adminMain(posterRequest),{errorCode:'FORBIDDEN'});
  openid='admin';await assert.rejects(momentMain({type:'champion',id:'first'}),/NOT_FOUND/);
  await assert.rejects(momentMain({type:'champion',id:'first',action:'setAdminPosterConsent',grant:true}),/NOT_FOUND/);
  openid='a';const own=await momentMain({type:'champion',id:'first'});
@@ -98,6 +101,40 @@ async function serverTests(){
  assert.deepEqual(await batch('root'),r);
  assert.deepEqual(data,before,'batch must not mutate any collection');
  assert.equal(writes.length,writesBefore,'batch must not call update');
+ // Reproduce real SDK rejection behavior (the prior mock only returned undefined).
+ for(const [path,slot,reason] of [
+  ['champion_awards/first','firstPlacement','AWARD_READ_FAILED'],
+  ['members/b','coChampionPlacement','MEMBER_READ_FAILED'],
+  ['champion_awards/coSecond','coRunnerUpPlacement','AWARD_READ_FAILED']
+ ]){
+  failedReads.add(path);
+  const partial=await adminMain(posterRequest);
+  assert.equal(partial.records.length,3);
+  assert.deepEqual(partial.skipped,[{slot,reason}]);
+  assert.ok(!JSON.stringify(partial).includes('sensitive member data'));
+  failedReads.clear();
+ }
+ failedReads.add('champion_awards/first');failedReads.add('members/d');
+ const partial=await adminMain(posterRequest);
+ assert.deepEqual(partial.records.map(x=>x.id),['co','second']);
+ assert.deepEqual(partial.skipped,[{slot:'firstPlacement',reason:'AWARD_READ_FAILED'},{slot:'coRunnerUpPlacement',reason:'MEMBER_READ_FAILED'}]);
+ failedReads.clear();
+ // Missing documents also stay local to a slot.
+ const originalMember=data.members.b;delete data.members.b;
+ assert.deepEqual((await batch()).skipped,[{slot:'coChampionPlacement',reason:'PROFILE_UNAVAILABLE'}]);
+ data.members.b=originalMember;
+ const missingAward=data.champion_awards.co;delete data.champion_awards.co;
+ assert.deepEqual((await batch()).skipped,[{slot:'coChampionPlacement',reason:'INVALID_AWARD'}]);
+ data.champion_awards.co=missingAward;
+ failedReads.add('activities/event');
+ assert.deepEqual(await adminMain(posterRequest),{errorCode:'ACTIVITY_READ_FAILED'});
+ failedReads.clear();
+ failTransaction=true;
+ assert.deepEqual(await adminMain(posterRequest),{errorCode:'POSTER_BATCH_FAILED'});
+ failTransaction=false;
+ assert.deepEqual(data,before);
+ assert.equal(writes.length,writesBefore);
+
  await assert.rejects(batch('outsider'),/WRONG_STORE/);
  await assert.rejects(batch('ordinary'),/FORBIDDEN/);
  await assert.rejects(batch('disabled'),/FORBIDDEN/);
@@ -217,26 +254,35 @@ async function uiTests(records){
  assert.ok(JSON.parse(fs.readFileSync(path.join(__dirname,'../miniprogram/app.json'),'utf8')).pages.includes('pages/admin-sng-posters/index'));
  const adminWxml=fs.readFileSync(path.join(__dirname,'../miniprogram/pages/admin-champions/index.wxml'),'utf8');
  const momentWxml=fs.readFileSync(path.join(__dirname,'../miniprogram/pages/moment/index.wxml'),'utf8');
- assert.match(adminWxml,/bindtap="openBatchPosters"/);
+ assert.match(adminWxml,/bindtap="openBatchPosters" disabled="{{busy}}"/);
+ let entry;global.Page=p=>{entry=p;};
+ require('../miniprogram/pages/admin-champions/index.js');
+ const navigation=[];global.wx={navigateTo:o=>navigation.push(o.url)};
+ entry.data={...entry.data,busy:false,activityIndex:0,activities:[{id:'event'}],placementError:true,placements:[]};
+ entry.openBatchPosters();
+ assert.deepEqual(navigation,['/pages/admin-sng-posters/index?activityId=event']);
+ entry.data.busy=true;entry.openBatchPosters();assert.equal(navigation.length,1);
  assert.match(momentWxml,/bindtap="changeAdminPosterConsent"/);
  let config;global.Page=p=>{config=p;};
  require('../miniprogram/pages/admin-sng-posters/index.js');
  const page={...config,data:clone(config.data),setData(change){Object.assign(this.data,change);},_activityId:'event'};
  const canvas=makeCanvas([]),saved=[],previewed=[],notices=[],requests=[];
- let counter=0,available=clone(records),failDownload='',deny=false,failSave='';
+ let counter=0,available=clone(records),failDownload='',deny=false,failSave='',responseOverride=null,callError=null,failExport=false,skipped=[];
  global.wx={
   cloud:{callFunction:async request=>{
    requests.push(request);
    assert.deepEqual(request,{name:'championAdmin',data:{action:'posterBatch',activityId:'event'}});
    if(deny)throw Error('FORBIDDEN');
-   return {result:{activityId:'event',activityTitle:'测试活动',records:clone(available),skipped:[]}};
+   if(callError)throw callError;
+   if(responseOverride)return {result:responseOverride};
+   return {result:{activityId:'event',activityTitle:'测试活动',records:clone(available),skipped:clone(skipped)}};
   },downloadFile:async({fileID})=>{
    if(fileID===failDownload)throw Error('download failed');
    return {tempFilePath:'/tmp/avatar-'+fileID.split('/').pop()};
   }},
   getImageInfo:({src,success})=>success({path:src,width:128,height:128}),
   createSelectorQuery(){const q={in:()=>q,select:()=>q,node(cb){cb({node:canvas});return q;},exec(){}};return q;},
-  canvasToTempFilePath(o){assert.equal(o.canvas,canvas);assert.equal(o.destWidth,WIDTH);assert.equal(o.destHeight,HEIGHT);assert.equal(o.fileType,'png');o.success({tempFilePath:'/tmp/poster-'+(++counter)+'.png'});},
+  canvasToTempFilePath(o){assert.equal(o.canvas,canvas);assert.equal(o.destWidth,WIDTH);assert.equal(o.destHeight,HEIGHT);assert.equal(o.fileType,'png');if(failExport){failExport=false;o.fail(Error('export failed'));}else o.success({tempFilePath:'/tmp/poster-'+(++counter)+'.png'});},
   previewImage(o){previewed.push(o);},
   saveImageToPhotosAlbum(o){if(o.filePath===failSave)o.fail(Error('permission denied'));else{saved.push(o.filePath);o.success();}},
   showModal(o){notices.push(o);},showToast(o){notices.push(o);}
@@ -258,6 +304,32 @@ async function uiTests(records){
  const count=saved.length;await page.saveAll();assert.equal(saved.length,count+3);assert.match(notices.at(-1).content,/1 张保存失败/);
  deny=true;await page.preview(event('first'));assert.equal(page.data.readyCount,0);assert.deepEqual(page.data.rows,[]);
  assert.equal(previewed.length,1);
+ assert.match(page.data.error,/管理员权限/);
+ deny=false;
+ for(const [code,message] of [
+  ['WRONG_STORE',/门店/],['INVALID_INPUT',/活动编号/],['ACTIVITY_NOT_FOUND',/活动不存在/],
+  ['ACTIVITY_NOT_ELIGIBLE',/测试活动/],['ACTIVITY_READ_FAILED',/活动记录读取失败/],
+  ['APP_ID_MISMATCH',/云环境不匹配/],['MEMBER_NOT_FOUND',/会员记录/],
+  ['POSTER_BATCH_FAILED',/云函数日志/]
+ ]){
+  responseOverride={errorCode:code};await page.generate();
+  assert.match(page.data.error,message);assert.equal(page.data.readyCount,0);
+ }
+ responseOverride={records:[],skipped:[]};await page.generate();assert.match(page.data.error,/格式不兼容/);
+ responseOverride=null;
+ callError={errMsg:'cloud.callFunction:fail Error: UNSUPPORTED_ACTION'};await page.generate();assert.match(page.data.error,/部署新版/);
+ callError={errMsg:'cloud.callFunction:fail FUNCTION_NOT_FOUND'};await page.generate();assert.match(page.data.error,/未找到 championAdmin/);
+ callError=null;
+ available=[];await page.generate();assert.match(page.data.error,/尚未录入/);
+ skipped=[{slot:'firstPlacement',reason:'CONSENT_REQUIRED'},{slot:'coRunnerUpPlacement',reason:'MISSING_SNAPSHOT'}];
+ await page.generate();assert.match(page.data.error,/下方各名次/);
+ assert.match(page.data.skipped[0].message,/奖励墙/);assert.match(page.data.skipped[1].message,/不使用当前积分/);
+ available=clone(records).slice(1);skipped=[{slot:'firstPlacement',reason:'AWARD_READ_FAILED'}];
+ await page.generate();assert.equal(page.data.readyCount,3);assert.match(page.data.skipped[0].message,/赛果记录读取失败/);
+ skipped=[];available=clone(records);available[0].posterScores=null;
+ await page.generate();assert.equal(page.data.readyCount,3);assert.match(page.data.skipped[0].message,/数据格式异常/);
+ available=clone(records);failExport=true;
+ await page.generate();assert.equal(page.data.readyCount,3);assert.match(page.data.rows[0].error,/导出失败/);
  assert.ok(requests.length>=10);
  console.log('PASS UI: sequential per-award PNGs, no implicit save/publish, preview, batch/individual save, revocation and partial failures');
 }
