@@ -1,25 +1,37 @@
 page { background:#f6f3ed; color:#242923; }
-.practice-page { padding:28rpx 24rpx 44rpx; }
-.summary,.pot { display:flex; align-items:center; justify-content:space-between; }
-.summary { padding:0 4rpx 18rpx; font-size:26rpx; font-weight:700; }
-.table { padding:24rpx 14rpx; border:8rpx solid #d0b995; border-radius:42rpx; background:#164b40; color:#fff8e9; }
-.seat { text-align:center; font-size:25rpx; font-weight:700; margin:8rpx 0; }
-.dealer { margin-left:8rpx; font-size:20rpx; color:#f3d491; }
-.cards { display:flex; justify-content:center; gap:10rpx; }
-.playing-card { width:90rpx; height:112rpx; box-sizing:border-box; border-radius:12rpx; background:#fffaf0; color:#252925; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:31rpx; font-weight:800; line-height:1.04; }
-.playing-card.red { color:#ad3441; }
-.playing-card.back { background:#265f56; border:3rpx solid #92ad9d; }
+.practice-page { padding:24rpx 22rpx 44rpx; }
+.summary,.pot,.seat-name,.player-row { display:flex; align-items:center; justify-content:space-between; }
+.summary { padding:0 2rpx 18rpx; font-size:24rpx; font-weight:700; gap:12rpx; }
+.table-picker { padding:12rpx 18rpx; border-radius:14rpx; background:#e6ece3; color:#164b40; }
+.table { padding:16rpx; border:6rpx solid #d0b995; border-radius:30rpx; background:#164b40; color:#fff8e9; }
+.seat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8rpx; }
+.seat-grid.heads-up { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.seat { min-width:0; padding:8rpx 10rpx; border:2rpx solid #598278; border-radius:12rpx; background:#20574b; line-height:1.28; }
+.seat.acting { border-color:#f3ce73; background:#355d47; box-shadow:inset 0 0 0 1rpx #f3ce73; }
+.seat.folded { opacity:.64; }
+.seat-name { min-height:29rpx; gap:4rpx; font-size:24rpx; font-weight:750; }
+.dealer { padding:1rpx 6rpx; border-radius:7rpx; background:#f3d491; color:#352c1a; font-size:18rpx; }
+.stack { font-size:23rpx; font-weight:700; }
+.effective { min-height:25rpx; color:#e6efe4; font-size:20rpx; }
+.seat-action { min-height:27rpx; color:#f8e4aa; font-size:22rpx; font-weight:700; }
+.seat-bet { color:#edf4e9; font-size:21rpx; }
+.seat-bet.has-bet { display:inline-block; padding:1rpx 8rpx; border-radius:12rpx; background:#f3d491; color:#352c1a; }
+.revealed { display:flex; flex-wrap:wrap; gap:4rpx; margin-top:4rpx; }
+.mini-card { padding:1rpx 4rpx; border-radius:5rpx; background:#fffaf0; color:#252925; font-size:20rpx; }
+.cards { display:flex; justify-content:center; gap:9rpx; }
+.playing-card { width:82rpx; height:93rpx; box-sizing:border-box; border-radius:10rpx; background:#fffaf0; color:#252925; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:30rpx; font-weight:800; line-height:1.02; }
+.playing-card.red,.mini-card.red { color:#ad3441; }
 .playing-card.placeholder { background:#19473e; border:2rpx dashed #71958a; }
-.pot { max-width:480rpx; margin:22rpx auto 10rpx; color:#f3d491; font-size:25rpx; font-weight:700; }
-.player-cards { margin-top:20rpx; }
-.control { margin-top:20rpx; padding:18rpx; border-radius:22rpx; background:#fffdf8; }
-.status { text-align:center; font-size:31rpx; font-weight:800; }
-.actions { display:flex; gap:12rpx; margin-top:14rpx; }
+.pot { max-width:448rpx; margin:14rpx auto 8rpx; color:#f3d491; font-size:25rpx; font-weight:700; }
+.control { margin-top:14rpx; padding:14rpx 16rpx; border-radius:20rpx; background:#fffdf8; }
+.player-row { gap:14rpx; }
+.player-row .playing-card { border:1rpx solid #d9d0be; }
+.status { flex:1; text-align:center; font-size:27rpx; font-weight:800; }
+.actions { display:flex; gap:10rpx; margin-top:12rpx; }
 .actions button { flex:1; min-width:0; margin:0; padding:0 8rpx; }
-button { background:#eae6dd; color:#2a3933; font-size:26rpx; }
+button { background:#eae6dd; color:#2a3933; font-size:25rpx; }
 button::after { border:0; }
 button.primary { background:#164b40; color:#fffaf0; }
-button[disabled] { opacity:.65; }
-.next { margin-top:14rpx; }
-.history { margin-top:18rpx; padding:16rpx 22rpx; border-radius:18rpx; background:#ebe7de; font-size:24rpx; line-height:1.55; }
-.notes { margin-top:10rpx; text-align:center; font-size:23rpx; color:#59655c; }
+.next { margin-top:12rpx; }
+.history { margin-top:14rpx; padding:12rpx 18rpx; border-radius:16rpx; background:#ebe7de; font-size:23rpx; line-height:1.45; }
+.notes { margin-top:10rpx; text-align:center; font-size:22rpx; color:#59655c; }
