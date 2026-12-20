@@ -2,6 +2,7 @@ const POLICY_VERSION='v0.4-2026-11-15';
 Page({
  data:{activityId:'',nickname:'',agreed:false,avatarPreview:'',savedAvatarPreview:'',avatarLocalPath:'',submitting:false,error:'',isEditing:false},
  async onLoad(options){
+  this._returnToPractice=options?.from==='poker-practice';
   if(options&&typeof options.activityId==='string'&&options.activityId.length<=128)this.setData({activityId:options.activityId});
   if(options&&options.from==='check-in'){
    this._returnToCheckIn=true;
@@ -75,6 +76,10 @@ Page({
    setTimeout(()=>{
     if(!this.data.isEditing&&this._returnToCheckIn){
      wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:'/pages/check-in/index'+this._checkInQuery})});
+     return;
+    }
+    if(!this.data.isEditing&&this._returnToPractice){
+     wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:'/pages/poker-practice/index'})});
      return;
     }
     if(!this.data.isEditing&&this.data.activityId){wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:'/pages/activity-detail/index?id='+encodeURIComponent(this.data.activityId)})});}else wx.switchTab({url:this.data.isEditing?'/pages/profile/index':'/pages/home/index'});},450);
