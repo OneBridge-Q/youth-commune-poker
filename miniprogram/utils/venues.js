@@ -38,6 +38,7 @@ function message(error) {
  }
  const messages = {
   REGISTER_REQUIRED: '请先注册成为Club成员，再预约场地。',
+  CONTACT_PHONE_REQUIRED: '请填写有效联系电话。',
   FORBIDDEN: '当前账号没有操作权限。',
   VENUE_HIDDEN: '该场地已下架。',
   VENUE_UNAVAILABLE: '该场地暂未开放预约。',

@@ -77,8 +77,14 @@ function text(value, max) {
  if (typeof value !== 'string' || value.trim().length > max) throw Error('INVALID_SETTINGS');
  return value.trim();
 }
+function normalizeContactPhone(value) {
+ if (typeof value !== 'string' || value.length > 32) return '';
+ const phone = value.trim().replace(/[ ()-]/g, '');
+ return /^\+?[0-9]{7,15}$/.test(phone) ? phone : '';
+}
 function fields(event) {
- const { state, priceCents, slots } = event;
+ const { state, priceCents, slots, requireContactPhone } = event;
+ if (requireContactPhone !== undefined && typeof requireContactPhone !== 'boolean') throw Error('INVALID_SETTINGS');
  const description = text(event.description, 600);
  const rules = text(event.rules, 1800);
  const coverFileID = text(event.coverFileID, 360);
@@ -93,17 +99,18 @@ function fields(event) {
  }).sort((a, b) => a.start.localeCompare(b.start));
  if (cleanSlots.some((slot, i) => i > 0 && overlap(slot, cleanSlots[i - 1]))) throw Error('INVALID_SLOTS');
  if (state === 'published' && (!priceCents || !cleanSlots.length)) throw Error('PRICE_AND_SLOTS_REQUIRED');
- return { state, priceCents, slots: cleanSlots, description, rules, coverFileID };
+ return { state, priceCents, slots: cleanSlots, description, rules, coverFileID,
+  ...(requireContactPhone === undefined ? {} : { requireContactPhone }) };
 }
 function venue(space, config) {
- const base = { state: 'preview', priceCents: 0, slots: [], rules: '', coverFileID: '' };
+ const base = { state: 'preview', priceCents: 0, slots: [], rules: '', coverFileID: '', requireContactPhone: false };
  if (!config) return { ...space, ...base };
- const { state, priceCents, slots, rules, description, coverFileID } = config;
- return { ...space, state, priceCents, slots, rules, description, coverFileID };
+ const { state, priceCents, slots, rules, description, coverFileID, requireContactPhone } = config;
+ return { ...space, state, priceCents, slots, rules, description, coverFileID, requireContactPhone: requireContactPhone === true };
 }
 function publicOrder(order, admin) {
  const { bookingId, venueId, venueTitle, date, start, end, priceCents, status, nickname } = order;
- return { bookingId, venueId, venueTitle, date, start, end, priceCents, status, ...(admin ? { nickname } : {}) };
+ return { bookingId, venueId, venueTitle, date, start, end, priceCents, status, ...(admin ? { nickname, contactPhone: order.contactPhone || '' } : {}) };
 }
 async function get(reader, id) {
  return (await reader.collection(COLLECTION).doc(id).get()).data || null;
@@ -188,6 +195,7 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
     if (action === 'create' && existing && current) return { saved: true };
     if (existing?.deletedAt || (action === 'save' && !current)) throw Error('VENUE_HIDDEN');
     const settings = fields(event);
+    if (action === 'save' && settings.requireContactPhone === undefined) settings.requireContactPhone = current.requireContactPhone;
     if (action === 'create') {
      const title = typeof event.title === 'string' ? event.title.trim() : '';
      const { capacity } = event;
@@ -200,6 +208,19 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
     }
     return { saved: true };
    });
+  }
+  if (action === 'resolveContactPhone') {
+   if (!validVenueId) throw Error('INVALID_DATE_OR_VENUE');
+   const current = resolveVenue(venueId, await get(db, configId));
+   if (!current || current.state !== 'published' || !current.requireContactPhone) throw Error('VENUE_UNAVAILABLE');
+   if (typeof event.code !== 'string' || !event.code || event.code.length > 128) throw Error('INVALID_PHONE_CODE');
+   let response;
+   try { response = await cloud.openapi.phonenumber.getPhoneNumber({ code: event.code }); }
+   catch (error) { throw Error('PHONE_AUTH_FAILED'); }
+   const info = response?.phoneInfo || response?.phone_info;
+   const phone = normalizeContactPhone(info?.phoneNumber || info?.phone_number || info?.purePhoneNumber || info?.pure_phone_number);
+   if (!phone) throw Error('PHONE_AUTH_FAILED');
+   return { phone };
   }
   if (action === 'book') {
    if (!validVenueId || !validDate(date) || date < today || date > lastDay) throw Error('INVALID_DATE_OR_VENUE');
@@ -217,13 +238,15 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
     const current = resolveVenue(venueId, await get(tx, configId));
     if (!current || current.state !== 'published') throw Error('VENUE_UNAVAILABLE');
     if (current.priceCents !== priceCents) throw Error('PRICE_CHANGED');
+    const contactPhone = current.requireContactPhone ? normalizeContactPhone(event.contactPhone) : '';
+    if (current.requireContactPhone && !contactPhone) throw Error('CONTACT_PHONE_REQUIRED');
     const slot = current.slots.find(item => item.start === start && item.end === end);
     if (!slot || startAt(date, slot.start) <= now()) throw Error('SLOT_UNAVAILABLE');
     const calendar = await get(tx, calendarId);
     const held = calendar?.slots || [];
     if (!remainingCapacity(slot, held, current.capacity)) throw Error('SLOT_UNAVAILABLE');
     const order = { kind: 'order', bookingId, venueId, venueTitle: current.title, date, start, end, priceCents,
-     status: 'booked', memberId: member._id, nickname: member.nickname || 'Club成员', createdAt: new Date(now()) };
+     ...(contactPhone ? { contactPhone } : {}), status: 'booked', memberId: member._id, nickname: member.nickname || 'Club成员', createdAt: new Date(now()) };
     await put(tx, calendarId, { kind: 'day', slots: held.concat({ ...slot, bookingId }) });
     await put(tx, bookingId, order);
     return { booking: publicOrder(order, false), newOrder: order };
@@ -261,7 +284,7 @@ function createService(cloud, findMember, appId, now = Date.now, env = process.e
     const calendarId = 'day_' + order.venueId + '_' + order.date;
     const calendar = await get(tx, calendarId);
     await put(tx, calendarId, { kind: 'day', slots: (calendar?.slots || []).filter(slot => slot.bookingId !== order.bookingId) });
-    await tx.collection(COLLECTION).doc(event.bookingId).update({ data: { status: 'cancelled', cancelledAt: new Date(now()), cancelledBy: member._id } });
+    await tx.collection(COLLECTION).doc(event.bookingId).update({ data: { status: 'cancelled', contactPhone: '', cancelledAt: new Date(now()), cancelledBy: member._id } });
     return { saved: true };
    });
   }

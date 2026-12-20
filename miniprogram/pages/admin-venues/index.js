@@ -36,7 +36,7 @@ Page({
  newVenue() {
   if (!this.data.canManage || this.data.busy) return;
   const id = 'custom_' + Date.now().toString(36) + Math.random().toString(36).slice(2).padEnd(12, '0');
-  this.setData({ edit: { id, creating: true, title: '', capacityText: '1', stateIndex: 0,
+  this.setData({ edit: { id, creating: true, title: '', capacityText: '1', stateIndex: 0, requireContactPhone: false,
    priceText: '', slotText: '', description: '', rules: '', coverFileID: '', localCover: '' }, error: '' });
  },
  async deleteVenue() {
@@ -67,6 +67,7 @@ Page({
    stateIndex: states.indexOf(venue.state), localCover: '' }, error: '' });
  },
  backToList() { if (!this.data.busy) this.setData({ edit: null, error: '' }); },
+ changeRequireContactPhone(event) { this.setData({ 'edit.requireContactPhone': event.detail.value }); },
  changeState(event) { this.setData({ 'edit.stateIndex': Number(event.detail.value) }); },
  input(event) {
   this.setData({ ['edit.' + event.currentTarget.dataset.field]: event.detail.value });
@@ -118,7 +119,7 @@ Page({
    }
    await call(edit.creating ? 'create' : 'save', { venueId: edit.id,
     ...(edit.creating ? { title, capacity } : {}), state: states[edit.stateIndex], priceCents: Math.round(Number(amount) * 100),
-    slots, description: edit.description, rules: edit.rules, coverFileID });
+    slots, description: edit.description, rules: edit.rules, coverFileID, requireContactPhone: edit.requireContactPhone === true });
    this.setData({ edit: null });
    wx.showToast({ title: '已保存' });
    await this.load();

@@ -9,6 +9,7 @@
   <view class="venue-top"><text class="venue-name">{{item.venueTitle}}</text><text class="venue-price">¥{{item.amount}}</text></view>
   <view class="venue-note">{{item.date}}　{{item.start}}–{{item.end}}</view>
   <view class="venue-note">{{item.statusLabel}}<text wx:if="{{admin}}"> · {{item.nickname}}</text></view>
+  <view wx:if="{{admin&&item.contactPhone}}" class="venue-note">联系电话 {{item.contactPhone}}</view>
   <view wx:if="{{item.status==='booked'&&(admin||item.canCancel)}}" class="venue-actions">
    <button wx:if="{{admin}}" size="mini" data-id="{{item.bookingId}}" data-paid="{{true}}" disabled="{{busy}}" bindtap="updateOrder">标记已收款</button>
    <button size="mini" data-id="{{item.bookingId}}" disabled="{{busy}}" bindtap="updateOrder">取消预约</button>

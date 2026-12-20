@@ -34,6 +34,7 @@
   <input class="venue-input" type="digit" data-field="priceText" value="{{edit.priceText}}" bindinput="input" disabled="{{busy}}" placeholder="例如 68"/>
   <view class="field-label">每日可预约时段</view>
   <textarea class="venue-input venue-textarea" data-field="slotText" value="{{edit.slotText}}" bindinput="input" disabled="{{busy}}" maxlength="400" placeholder="每行一个，例如 19:00-21:00"/>
+  <view class="venue-top"><text class="field-label">预约需填联系电话</text><switch checked="{{edit.requireContactPhone}}" disabled="{{busy}}" bindchange="changeRequireContactPhone"/></view>
   <view class="field-label">场地介绍</view>
   <textarea class="venue-input venue-textarea" data-field="description" value="{{edit.description}}" bindinput="input" disabled="{{busy}}" maxlength="600"/>
   <view class="field-label">使用规则</view>

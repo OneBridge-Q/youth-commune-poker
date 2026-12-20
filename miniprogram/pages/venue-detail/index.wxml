@@ -19,7 +19,15 @@
     <view class="venue-date">{{date}}　更换日期 ›</view>
    </picker>
    <view wx:if="{{loading}}" class="venue-note">正在查询可用时段…</view>
-   <button wx:for="{{slots}}" wx:key="start" class="venue-button slot" disabled="{{busy||!item.available}}" data-index="{{index}}" bindtap="book">
+   <view wx:if="{{venue.requireContactPhone&&slots.length}}">
+    <view class="field-label">联系电话（必填）</view>
+    <input class="venue-input" value="{{contactPhone}}" bindinput="inputContactPhone" maxlength="32"
+     disabled="{{busy||phoneBusy}}" placeholder="请输入可联系到你的手机号"/>
+    <button size="mini" class="venue-button" open-type="getPhoneNumber" bindgetphonenumber="useWechatPhone"
+     disabled="{{busy||phoneBusy}}" loading="{{phoneBusy}}">微信手机号快捷填写</button>
+    <view class="venue-note">号码用于本次预约联络，有权限的管理员可在预约管理或微信提醒中查看。</view>
+   </view>
+   <button wx:for="{{slots}}" wx:key="start" class="venue-button slot" disabled="{{busy||phoneBusy||!item.available}}" data-index="{{index}}" bindtap="book">
     {{item.start}}–{{item.end}}　{{item.available?'预约':'不可预约'}}<text wx:if="{{item.available&&item.remaining>0}}"> · 剩余 {{item.remaining}}</text>
    </button>
    <view class="venue-note">预约成功后到店支付场地使用费。</view>
