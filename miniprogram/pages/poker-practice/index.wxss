@@ -87,3 +87,9 @@ button.raise { background:#813e4c; color:#fff3e2; }
 .bet-presets { display:flex; flex-wrap:wrap; gap:7rpx; }
 .bet-presets button { flex:1; margin:0; padding:0 6rpx; white-space:nowrap; line-height:44rpx; font-size:20rpx; }
 .bet-presets .preset-selected { background:#813e4c; color:#fff3e2; }
+
+.practice-gate { margin:52rpx 28rpx; padding:38rpx 28rpx; border:1rpx solid #594143; border-radius:23rpx; background:#262023; text-align:center; }
+.gate-title { font-size:42rpx; font-weight:800; }
+.gate-note,.gate-state { color:#e8d0c3; font-size:25rpx; line-height:1.5; }
+.gate-note { margin-top:8rpx; }
+.gate-state { margin:24rpx 0 14rpx; }
