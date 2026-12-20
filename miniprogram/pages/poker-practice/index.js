@@ -176,14 +176,22 @@ Page({
 
  act(event) {
   if (this.dealing || this.sweeping || !this.table || this.table.turn !== 0 || !choices(this.table)) return;
-  this.move(event.currentTarget.dataset.action);
+  const action = event.currentTarget.dataset.action;
+  this.move(action, action === 'raise' ? this.data.raiseTarget : undefined);
  },
 
- move(action) {
+ setRaiseTarget(event) {
+  const target = Number(event.detail?.value ?? event.currentTarget.dataset.target);
+  const options = this.table && this.table.turn === 0 && choices(this.table);
+  if (!options?.canRaise || !Number.isSafeInteger(target) || target < options.minTo || target > options.maxTo) return;
+  this.setData({ raiseTarget: target, raiseTo: amount(target, this.data.unit), selectedAllIn: target === options.maxTo });
+ },
+
+ move(action, target) {
   const table = this.table;
   const seat = table.seats[table.turn];
   const oldBet = seat.bet;
-  play(table, action);
+  play(table, action, target);
   const size = table.seats.length;
   const flights = seat.bet > oldBet
    ? [{ ...flight('bet-' + table.log.length, layouts[size][seat.id], betPosition(seat.id, size)), kind: 'chip' }]
@@ -253,6 +261,10 @@ Page({
   const table = this.table;
   const { result } = table;
   const options = choices(table);
+  const playerTurn = !this.dealing && !!options && table.turn === 0;
+  const selection = keepTimer ? this.data.raiseTarget : options?.recommended;
+  const raiseTarget = options?.canRaise && selection >= options.minTo && selection <= options.maxTo
+   ? selection : options?.recommended;
   const active = table.seats[table.turn];
   const hero = table.seats[0];
   const size = table.seats.length;
@@ -281,10 +293,14 @@ Page({
    player: hero.cards.map(card => ({ ...cardView(card, this.holeDelays[0]), id: this.data.handNumber + '-' + card })), seats,
    board: table.board.map((card, index) => cardView(card, this.boardDelays[index])),
    emptyBoard: Array.from({ length: 5 - table.board.length }, (_, i) => i),
-   stage: streets[table.street], pot: format(table.pot), startingStack: format(START_STACK), matchFinished, blinds: format(1) + ' / ' + format(BIG_BLIND), finished: !!result, playerTurn: !this.dealing && !!options && table.turn === 0, status,
+   stage: streets[table.street], pot: format(table.pot), startingStack: format(START_STACK), matchFinished, blinds: format(1) + ' / ' + format(BIG_BLIND), noLimit: !!table.noLimit, finished: !!result, playerTurn, status,
    log: table.log.slice(-12).map((entry, index) => ({ id: Math.max(0, table.log.length - 12) + index, text: actionLabel(entry.text, entry.amount) })),
-   toCall: options?.toCall ? format(options.toCall) : '', canRaise: !!options?.canRaise,
-   raiseTo: options ? format(table.price + options.raiseBy) : ''
+   toCall: options?.toCall ? format(options.toCall) : '', callAllIn: !!options?.callAllIn, canRaise: !!options?.canRaise,
+   openingBet: table.price === 0, raiseTarget: raiseTarget ?? 0,
+   raiseTo: options ? format(raiseTarget) : '', selectedAllIn: !!options && raiseTarget === options.maxTo,
+   minRaiseTo: options?.minTo || 0, maxRaiseTo: options?.maxTo || 0, recommendedRaise: options?.recommended || 0,
+   minRaiseLabel: options ? format(options.minTo) : '', maxRaiseLabel: options ? format(options.maxTo) : '',
+   recommendedLabel: options ? format(options.recommended) : ''
   });
   if (keepTimer || this.dealing || this.sweeping || result) return;
   if (table.streetComplete) {
