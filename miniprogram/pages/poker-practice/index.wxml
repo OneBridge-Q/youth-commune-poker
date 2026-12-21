@@ -5,18 +5,18 @@
 </template>
 
 <view wx:if="{{access!=='ready'}}" class="practice-gate">
- <view class="gate-title">扑克智力训练</view>
- <view class="gate-note">AI角色辅助练习竞技策略</view>
+ <view class="gate-title">扑克策略练习</view>
+ <view class="gate-note">模拟对局与手牌复盘</view>
  <view wx:if="{{access==='loading'}}" class="gate-state">正在验证注册状态…</view>
  <block wx:elif="{{access==='register'}}">
-  <view class="gate-state">注册红圈小程序后即可开始训练。</view>
+  <view class="gate-state">注册红圈小程序后即可开始练习。</view>
   <button class="primary" bindtap="goRegister">去注册</button>
  </block>
  <block wx:elif="{{access==='signedOut'}}">
-  <view class="gate-state">请先登录，继续你的训练。</view>
+  <view class="gate-state">请先登录，继续你的练习。</view>
   <button class="primary" bindtap="goSignIn">去登录</button>
  </block>
- <view wx:elif="{{access==='blocked'}}" class="gate-state">当前账号暂时无法开始训练。</view>
+ <view wx:elif="{{access==='blocked'}}" class="gate-state">当前账号暂时无法开始练习。</view>
  <block wx:else>
   <view class="gate-state">暂时无法验证注册状态，请重试。</view>
   <button class="primary" bindtap="checkAccess">重试</button>

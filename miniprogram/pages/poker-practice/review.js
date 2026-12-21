@@ -47,7 +47,7 @@ function reviewLines(hand, unit) {
  const add = (kind, text) => lines.push({ kind, text });
  const date = new Date(hand.completedAt);
  const dateLabel = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
- add('title', '扑克智力训练 · 手牌复盘');
+ add('title', '扑克策略练习 · 手牌复盘');
  add('muted', dateLabel + ' ｜ ' + hand.size + ' 人桌 · 第 ' + hand.handNumber + ' 手 · ' + (hand.noLimit ? '无限注' : '限注'));
  lines.push({ kind: 'cover', cards: reviewCards(hand) });
  add('section', '发牌前 · 座位与起始筹码');
