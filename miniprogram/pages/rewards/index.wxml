@@ -1,0 +1,54 @@
+<view class="page">
+ <view wx:if="{{manage}}" class="card">
+  <view class="heading">到店核销</view>
+  <button type="primary" bindtap="scan" disabled="{{busy}}">扫码核销</button>
+  <view wx:if="{{preview}}" class="reward">
+   <view>{{preview.memberName}} {{preview.memberNo}}</view>
+   <view>{{preview.label}} {{preview.quantity}}{{preview.unit}}</view>
+   <button type="primary" bindtap="redeem" disabled="{{busy}}">确认核销</button>
+  </view>
+ </view>
+ <view wx:if="{{manage}}" class="card">
+  <view class="heading">发放奖励</view>
+  <input placeholder="完整昵称或会员编号" maxlength="32" value="{{keyword}}" bindinput="onKeyword" disabled="{{busy}}" />
+  <button bindtap="search" disabled="{{busy}}">查找会员</button>
+  <view wx:for="{{members}}" wx:key="id" class="reward">
+   <button data-id="{{item.id}}" bindtap="selectMember" disabled="{{busy}}">{{selected.id === item.id ? '已选 · ' : ''}}{{item.nickname}} {{item.memberNo}}</button>
+  </view>
+  <block wx:if="{{selected}}">
+   <picker range="{{typeLabels}}" value="{{typeIndex}}" bindchange="onType" disabled="{{busy}}">
+    <view class="field">奖励类型 · {{typeLabels[typeIndex]}} ›</view>
+   </picker>
+   <input type="number" placeholder="发放数量" maxlength="7" value="{{quantity}}" bindinput="onQuantity" disabled="{{busy}}" />
+   <button type="primary" bindtap="issue" disabled="{{busy}}">发放</button>
+  </block>
+ </view>
+ <block wx:else>
+  <view class="card">
+   <view class="heading">可用奖励</view>
+   <view class="totals">
+    <view wx:for="{{totals}}" wx:key="type">{{item.label}} {{item.quantity}}{{item.unit}}</view>
+   </view>
+   <button bindtap="refresh" disabled="{{busy}}">刷新</button>
+  </view>
+  <view wx:if="{{codeReward}}" class="card code">
+   <view class="heading">{{codeReward.label}} {{codeReward.quantity}}{{codeReward.unit}}</view>
+   <image src="{{image}}" mode="aspectFit" />
+   <view>请出示给管理员扫码，二维码 2 分钟有效。</view>
+   <button bindtap="closeCode">关闭</button>
+  </view>
+  <view class="card">
+   <view class="heading">奖励明细</view>
+   <view wx:if="{{!busy && !rows.length && !error}}">暂无奖励</view>
+   <view wx:for="{{rows}}" wx:key="id" class="reward">
+    <text>{{item.label}} {{item.quantity}}{{item.unit}}</text>
+    <button wx:if="{{item.status === 'available'}}" size="mini" data-id="{{item.id}}" bindtap="showCode" disabled="{{busy}}">出示二维码</button>
+    <text wx:else class="muted">已核销</text>
+   </view>
+   <button wx:if="{{nextCursor}}" bindtap="more" disabled="{{busy}}">加载更多</button>
+  </view>
+ </block>
+ <view wx:if="{{busy}}" class="status">处理中…</view>
+ <view wx:if="{{error}}" class="status error">{{error}}</view>
+ <view wx:if="{{notice}}" class="status">{{notice}}</view>
+</view>
