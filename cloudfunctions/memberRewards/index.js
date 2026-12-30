@@ -4,9 +4,15 @@ const { createHash, randomBytes } = require('crypto');
 const cloud = require('wx-server-sdk');
 const QRCode = require('qrcode');
 const { findMember, APP_ID } = require('./memberLookup');
+const { createNotifications } = require('./notifications');
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
+const notifications = createNotifications(cloud);
 const db = cloud.database({ throwOnNotFound: false });
 const rewards = db.collection('member_rewards');
+
+const subscription = memberId => rewards.doc(
+ 'sub_' + createHash('sha256').update(memberId).digest('hex').slice(0, 32)
+);
 
 const types = ['chips', 'ticket', 'rebuy'];
 const active = member => member && member.isTest !== true && member.storeId && (!member.status || member.status === 'active');
@@ -25,6 +31,12 @@ exports.main = async (event = {}) => {
  if (!active(actor)) throw Error('FORBIDDEN');
  const { action, id } = event;
 
+ if (action === 'subscribe') {
+  if (!notifications.templateId || event.templateId !== notifications.templateId) throw Error('NOTIFICATION_UNAVAILABLE');
+  await subscription(actor._id).set({ data: { openid: ctx.OPENID } });
+  return { saved: true };
+ }
+
  if (action === 'list') {
   const filter = { memberId: actor._id };
   const cursor = event.cursor;
@@ -35,7 +47,7 @@ exports.main = async (event = {}) => {
   const totals = cursor ? null : (await rewards.aggregate().match({ ...filter, status: 'available' })
    .group({ _id: '$type', quantity: db.command.aggregate.sum('$quantity') }).end()).list;
   return {
-   totals, rows: rows.map(summary),
+   totals, rows: rows.map(summary), templateId: notifications.templateId,
    nextCursor: page.data.length > 20 ? rows[19]._id : ''
   };
  }
@@ -58,7 +70,7 @@ exports.main = async (event = {}) => {
       !types.includes(type) || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000000 ||
       typeof requestId !== 'string' || !/^[a-z0-9-]{16,64}$/.test(requestId)) throw Error('INVALID_REWARD');
   const rewardId = createHash('sha256').update(JSON.stringify([actor._id, requestId])).digest('hex').slice(0, 32);
-  return db.runTransaction(async tx => {
+  const created = await db.runTransaction(async tx => {
    const members = tx.collection('members');
    const live = (await members.doc(actor._id).get()).data;
    const target = (await members.doc(memberId).get()).data;
@@ -69,15 +81,28 @@ exports.main = async (event = {}) => {
     if (existing.memberId !== memberId || existing.type !== type || existing.quantity !== quantity) {
      throw Error('INVALID_REWARD');
     }
-    return { issued: true };
+    return false;
    }
    await ref.set({ data: {
     memberId, memberName: target.nickname || 'Club成员', memberNo: target.memberNo || '',
     storeId: target.storeId, type, quantity, status: 'available', issuedBy: live._id,
     issuedAt: db.serverDate()
    } });
-   return { issued: true };
+   return true;
   });
+  let notified = false;
+  if (created && notifications.templateId) {
+   try {
+    const { data: recipient } = await subscription(memberId).get();
+    if (recipient && (await findMember(db, recipient.openid))?._id === memberId) {
+     await notifications.send(recipient.openid, type, quantity);
+     notified = true;
+    }
+   } catch (error) {
+    console.warn('[memberRewards:notify]', error.errCode || error.code || 'SEND_FAILED');
+   }
+  }
+  return { issued: true, notified };
  }
 
  if (action === 'preview' || action === 'redeem') {

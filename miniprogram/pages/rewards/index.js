@@ -25,7 +25,7 @@ const confirm = (title, content) => new Promise(resolve => {
 Page({
  data: {
   manage: false, busy: false, error: '', notice: '', rows: [], totals: [],
-  nextCursor: '', keyword: '', members: [], selected: null, quantity: '',
+  nextCursor: '', templateId: '', keyword: '', members: [], selected: null, quantity: '',
   typeIndex: 0, typeLabels: types.map(type => labels[type]), preview: null, image: '', codeReward: null
  },
  onLoad(options) {
@@ -55,11 +55,25 @@ Page({
     nextCursor: result.nextCursor
    };
    if (!cursor) {
+    changes.templateId = result.templateId || '';
     changes.totals = types.map(type => decorate({
      type, quantity: result.totals.find(item => item._id === type)?.quantity || 0
     }));
    }
    this.setData(changes);
+  });
+ },
+ subscribe() {
+  const { templateId } = this.data;
+  if (!templateId) return;
+  return this.run(async () => {
+   const selection = await wx.requestSubscribeMessage({ tmplIds: [templateId] });
+   if (selection[templateId] !== 'accept') {
+    this.setData({ notice: '你可以随时在这里开启奖励通知。' });
+    return;
+   }
+   await call('subscribe', { templateId });
+   this.setData({ notice: '已订阅下一次奖励通知。' });
   });
  },
  showCode(event) {

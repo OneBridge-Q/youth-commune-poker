@@ -29,6 +29,7 @@
    <view class="totals">
     <view wx:for="{{totals}}" wx:key="type">{{item.label}} {{item.quantity}}{{item.unit}}</view>
    </view>
+   <button wx:if="{{templateId}}" bindtap="subscribe" disabled="{{busy}}">订阅奖励到账提醒</button>
    <button bindtap="refresh" disabled="{{busy}}">刷新</button>
   </view>
   <view wx:if="{{codeReward}}" class="card code">
