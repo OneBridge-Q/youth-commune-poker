@@ -2,26 +2,28 @@ const crypto = require('crypto');
 const { countVisitDays } = require('./awardVisitDays');
 
 const POINTS = { 1: 3, 2: 1 };
-const SLOTS = { 1: 'firstPlacement', 2: 'secondPlacement' };
+const DEEP_POINTS = { 1: 4, 2: 2, 3: 1 };
+const SLOTS = { 1: 'firstPlacement', 2: 'secondPlacement', 3: 'thirdPlacement' };
 const CO_CHAMPION_SLOT = 'coChampionPlacement';
 const CO_RUNNER_UP_SLOT = 'coRunnerUpPlacement';
-const PLACEMENT_SLOTS = [SLOTS[1], CO_CHAMPION_SLOT, SLOTS[2], CO_RUNNER_UP_SLOT];
+const PLACEMENT_SLOTS = [SLOTS[1], CO_CHAMPION_SLOT, SLOTS[2], CO_RUNNER_UP_SLOT, SLOTS[3]];
 
 function placementSlot(place, coChampion = false, coRunnerUp = false) {
- if ((place !== 1 && place !== 2) ||
+ if (![1, 2, 3].includes(place) ||
      typeof coChampion !== 'boolean' || typeof coRunnerUp !== 'boolean' ||
      (coChampion && place !== 1) || (coRunnerUp && place !== 2)) return null;
  return coChampion ? CO_CHAMPION_SLOT : coRunnerUp ? CO_RUNNER_UP_SLOT : SLOTS[place];
 }
 
 function placementLabel(record) {
+ if (record.place === 3) return '季军';
  if (record.place === 2) return record.coRunnerUp === true ? '亚军搭档' : '亚军';
  return record.coChampion === true ? '冠军搭档' : '冠军';
 }
 
 function trophy(record) {
- const type = { sng: '单场SNG', weekly: '周赛', monthly: '月赛' }[record.competitionType];
- const title = record.place === 2 ? '亚军' : '冠军';
+ const type = record.deepStack ? '深筹赛' : { sng: '单场SNG', weekly: '周赛', monthly: '月赛' }[record.competitionType];
+ const title = record.place === 3 ? '季军' : record.place === 2 ? '亚军' : '冠军';
  return type ? type + title + '奖杯' : title + '荣誉';
 }
 
@@ -61,27 +63,31 @@ async function checkedInMember(tx, activity, activityId, memberId) {
  return member;
 }
 
-async function awardPlacement(db, actorId, activityId, memberId, place, coChampion = false, coRunnerUp = false) {
+async function awardPlacement(db, actorId, activityId, memberId, place, coChampion = false, coRunnerUp = false, deepStack = false) {
  const slot = placementSlot(place, coChampion, coRunnerUp);
- if (!slot) throw Error('INVALID_INPUT');
+ const points = (deepStack ? DEEP_POINTS : POINTS)[place];
+ if (!slot || !points || (deepStack && (coChampion || coRunnerUp))) throw Error('INVALID_INPUT');
  const awardId = 'sng_' + crypto.randomBytes(16).toString('hex');
  return db.runTransaction(async tx => {
   const activity = await eligibleActivity(tx, actorId, activityId);
   const existing = activity[slot];
-  if (existing && existing.memberId === memberId) return { id: existing.awardId, unchanged: true };
+  if (existing && existing.memberId === memberId) {
+   const award = await get(tx, 'champion_awards', existing.awardId);
+   if (award && award.points !== points) throw Error('PLACEMENT_TAKEN');
+   return { id: existing.awardId, unchanged: true };
+  }
   if (existing || PLACEMENT_SLOTS.some(key => (activity[key] || {}).memberId === memberId)) {
    throw Error('PLACEMENT_TAKEN');
   }
 
   const member = await checkedInMember(tx, activity, activityId, memberId);
   const now = new Date();
-  const points = POINTS[place];
   const score = Number.isFinite(member.skillPoints) ? member.skillPoints : 0;
   const posterScores = { skill: score + points, charisma: await countVisitDays(db, memberId, now) };
   await tx.collection('activities').doc(activityId).update({ data: { [slot]: { awardId, memberId } } });
   await tx.collection('champion_awards').doc(awardId).set({ data: {
    activityId, memberId, memberName: member.nickname || 'Club成员', storeId: activity.storeId,
-   eventName: activity.title, competitionType: 'sng', place, coChampion, coRunnerUp, points, posterScores, isTest: false,
+   eventName: activity.title, competitionType: 'sng', place, coChampion, coRunnerUp, ...(deepStack ? { deepStack: true } : {}), points, posterScores, isTest: false,
    status: 'verified', source: 'sng_placement', createdBy: actorId, reviewedBy: actorId,
    certificateId: 'RC-' + awardId.slice(4, 20).toUpperCase(),
    awardedAt: now, createdAt: now, reviewedAt: now, updatedAt: now

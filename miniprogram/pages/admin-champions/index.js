@@ -1,5 +1,5 @@
 Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activityLabels:[],activityIndex:-1,
- placeIndex:0,places:['冠军 · 战力 +3','亚军 · 战力 +1','冠军搭档 · 战力 +3','亚军搭档 · 战力 +1'],pending:[],verified:[],busy:false,activityError:false},
+ placeIndex:0,places:['冠军 · 战力 +3','亚军 · 战力 +1','冠军搭档 · 战力 +3','亚军搭档 · 战力 +1','深筹赛冠军 · 战力 +4','深筹赛亚军 · 战力 +2','深筹赛季军 · 战力 +1'],pending:[],verified:[],busy:false,activityError:false},
  onShow(){this.refresh();this.loadActivities();},
  onKeyword(e){this.setData({keyword:e.detail.value});},
  async search(){if(this.data.keyword.trim().length<2)return wx.showToast({title:'至少输入2字',icon:'none'});try{const r=await wx.cloud.callFunction({name:'highlightAdmin',data:{action:'members',keyword:this.data.keyword.trim()}});this.setData({members:r.result.members||[]});}catch(e){wx.showToast({title:'搜索失败',icon:'none'});}},
@@ -46,10 +46,11 @@ Page({data:{keyword:'',members:[],memberId:'',memberName:'',activities:[],activi
   if(busy)return;
   const activity=activities[activityIndex];
   if(!activity||!memberId)return wx.showToast({title:'请选择活动和已签到成员',icon:'none'});
-  if(![0,1,2,3].includes(placeIndex))return wx.showToast({title:'请选择有效名次',icon:'none'});
+  if(![0,1,2,3,4,5,6].includes(placeIndex))return wx.showToast({title:'请选择有效名次',icon:'none'});
   this.setData({busy:true});
   try{
-   const request=placeIndex===3?{action:'awardRunnerUpPartner',activityId:activity.id,memberId}:
+   const request=placeIndex>=4?{action:'awardDeepStackPlacement',activityId:activity.id,memberId,place:placeIndex-3}:
+    placeIndex===3?{action:'awardRunnerUpPartner',activityId:activity.id,memberId}:
     {action:'awardPlacement',activityId:activity.id,memberId,place:placeIndex===1?2:1,coChampion:placeIndex===2};
    const {result}=await wx.cloud.callFunction({name:'championAdmin',data:request});
    if(!result?.id)throw Error('SAVE_FAILED');

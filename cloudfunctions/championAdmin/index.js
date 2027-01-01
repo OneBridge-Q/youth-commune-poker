@@ -27,6 +27,10 @@ async function handle(event){
   if(!valid(event.activityId)||!valid(event.memberId))throw Error('INVALID_INPUT');
   return awardPlacement(db,actor._id,event.activityId,event.memberId,2,false,true);
  }
+ if(action==='awardDeepStackPlacement'){
+  if(!valid(event.activityId)||!valid(event.memberId))throw Error('INVALID_INPUT');
+  return awardPlacement(db,actor._id,event.activityId,event.memberId,event.place,false,false,true);
+ }
  if(action==='awardPlacement'){
   if(!valid(event.activityId)||!valid(event.memberId))throw Error('INVALID_INPUT');
   return awardPlacement(db,actor._id,event.activityId,event.memberId,event.place,event.coChampion);
